@@ -76,14 +76,14 @@
 
   /* ================= areas: where each kind of data lives locally and how it is applied ================= */
   const CK = (a) => 'mp.local.' + (slug(cfg.world) || '_') + '.' + a;
-  function cardsDefault() { return { stages: ['Learn', 'Reviewing', 'Known'], cards: [], archive: [] }; }
+  function cardsDefault() { return { stages: ['Learn', 'Reviewing', 'Known'], cards: [], archive: [], badge: { kind: 'info', value: '' } }; }
   let cards = (() => { try { const c = JSON.parse(localStorage.getItem(CK('cards')) || 'null'); if (c && Array.isArray(c.cards)) return c; } catch (e) {} return cardsDefault(); })();
   let applying = false;
   const A = {
     world: { get: () => { const d = YX.serialize(); delete d.player; return d; }, set: (d) => { applying = true; try { YX.restore(d, { instant: true, player: false }); try { localStorage.setItem('yanchu.world.v1', JSON.stringify(YX.serialize())); } catch (e) {} } finally { applying = false; } } },
-    cards: { get: () => cards, set: (d) => { cards = normCards(d); localStorage.setItem(CK('cards'), JSON.stringify(cards)); renderCards(); syncMarkers(); } },
+    cards: { get: () => cards, set: (d) => { cards = normCards(d); localStorage.setItem(CK('cards'), JSON.stringify(cards)); texCache.clear(); renderCards(); syncMarkers(true); } },
   };
-  function normCards(d) { d = d && Array.isArray(d.cards) ? d : cardsDefault(); d.stages = Array.isArray(d.stages) && d.stages.length ? d.stages : cardsDefault().stages; d.archive = Array.isArray(d.archive) ? d.archive : []; return d; }
+  function normCards(d) { d = d && Array.isArray(d.cards) ? d : cardsDefault(); d.stages = Array.isArray(d.stages) && d.stages.length ? d.stages : cardsDefault().stages; d.archive = Array.isArray(d.archive) ? d.archive : []; if (!d.badge || !d.badge.kind) d.badge = { kind: 'info', value: '' }; return d; }
 
   /* ================= sync: last update wins; the file keeps the last three earlier versions ================= */
   const SK = () => 'mp.sync.' + slug(cfg.world);
@@ -198,7 +198,7 @@
   }
   const save = () => { try { localStorage.setItem(CK('cards'), JSON.stringify(cards)); } catch (e) {} touch('cards'); };
   const posOf = (stage) => { const l = cards.cards.filter((c) => c.stage === stage); return l.length ? Math.max(...l.map((c) => c.pos || 0)) + 1 : 0; };
-  function newCard(stage) { const now = Date.now(), c = { id: uid(), title: '', stage: stage || cards.stages[0], room: '', statusColor: 'gray', tags: [], notes: '', pin: null, pos: posOf(stage || cards.stages[0]), createdAt: now, updatedAt: now }; cards.cards.push(c); open.add(c.id); save(); renderCards(); syncMarkers(); setTimeout(() => { const t = $('[data-f="title"]', dCards); if (t) t.focus(); }, 60); }
+  function newCard(stage, pin) { const now = Date.now(), c = { id: uid(), title: '', stage: stage || cards.stages[0], room: '', statusColor: 'gray', tags: [], notes: '', pin: pin || null, pos: posOf(stage || cards.stages[0]), createdAt: now, updatedAt: now }; cards.cards.push(c); open.add(c.id); save(); renderCards(); syncMarkers(); setTimeout(() => { const t = $('[data-f="title"]', dCards); if (t) t.focus(); }, 60); }
   function upd(c, patch, rerender) { Object.assign(c, patch, { updatedAt: Date.now() }); save(); if (rerender) renderCards(); syncMarkers(); }
   const open = new Set();
   function here() { const P = W.player, f = { x: -Math.sin(P.yaw), z: -Math.cos(P.yaw) }; return { x: +(P.x + f.x * 3).toFixed(2), y: +Math.max(1.2, P.y).toFixed(2), z: +(P.z + f.z * 3).toFixed(2) }; }
@@ -218,13 +218,13 @@
     const ta = el('textarea', { rows: '5', style: 'display:none', placeholder: 'Notes or linktext--url' }); ta.value = c.notes;
     view.onclick = (ev) => { if (ev.target.closest('a')) return; view.style.display = 'none'; ta.style.display = ''; ta.focus(); }; ta.onblur = () => { upd(c, { notes: ta.value }); view.innerHTML = md(c.notes) || '<span style="color:#94a3b8">Notes or linktext--url</span>'; ta.style.display = 'none'; view.style.display = ''; };
     det.append(f('Title', title), el('div', { class: 'row' }, f('Column', stage), f('Room', room)), f('Tags', tags), f('Notes', el('div', {}, view, ta)),
-      el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap' }, el('button', { type: 'button', text: c.pin ? '📍 Re-pin here' : '📍 Pin here', onclick: () => upd(c, { pin: here() }, true) }), c.pin ? el('button', { type: 'button', text: 'Go there', onclick: () => go(c) }) : null, c.pin ? el('button', { type: 'button', text: 'Unpin', onclick: () => upd(c, { pin: null }, true) }) : null, el('span', { style: 'flex:1' }), el('button', { type: 'button', text: 'Archive', onclick: () => { cards.cards = cards.cards.filter((x) => x !== c); cards.archive.unshift(c); save(); renderCards(); syncMarkers(); } })),
+      el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap' }, el('button', { type: 'button', text: c.pin ? '📍 Re-pin here' : '📍 Pin here', onclick: () => upd(c, { pin: here() }, true) }), c.pin ? el('button', { type: 'button', text: 'Go there', onclick: () => go(c) }) : null, c.pin ? el('button', { type: 'button', text: 'Unpin', onclick: () => upd(c, { pin: null }, true) }) : null, el('button', { type: 'button', text: 'Badge…', onclick: () => openBadge() }), el('span', { style: 'flex:1' }), el('button', { type: 'button', text: 'Archive', onclick: () => { cards.cards = cards.cards.filter((x) => x !== c); cards.archive.unshift(c); save(); renderCards(); syncMarkers(); } })),
       el('div', { class: 'muted', text: 'Updated ' + new Date(c.updatedAt).toLocaleString() }));
     e.append(det); return e;
   }
   function renderCards() {
     const b = $('.body', dCards); if (!b) return; b.style.padding = '0'; b.textContent = '';
-    b.append(el('div', { class: 'row', style: 'padding:10px 12px 0' }, el('button', { class: 'pri', type: 'button', text: '+ New card', onclick: () => newCard() }), el('button', { type: 'button', text: '+ Column', onclick: () => { const n = (prompt('Column name') || '').trim(); if (n && !cards.stages.includes(n)) { cards.stages.push(n); save(); renderCards(); } } }), el('span', { class: 'muted', text: cards.cards.length + ' cards' })));
+    b.append(el('div', { class: 'row', style: 'padding:10px 12px 0' }, el('button', { class: 'pri', type: 'button', text: '+ New card', onclick: () => newCard() }), el('button', { type: 'button', text: 'Badge…', onclick: () => openBadge() }), el('button', { type: 'button', text: '+ Column', onclick: () => { const n = (prompt('Column name') || '').trim(); if (n && !cards.stages.includes(n)) { cards.stages.push(n); save(); renderCards(); } } }), el('span', { class: 'muted', text: cards.cards.length + ' cards' })));
     const board = el('div', { class: 'mpb' });
     for (const s of cards.stages) {
       const lane = el('input', { class: 'lane', value: s, 'aria-label': 'Column name', spellcheck: 'false', onchange: (ev) => { const v = ev.target.value.trim(), i = cards.stages.indexOf(s); if (!v || (v !== s && cards.stages.includes(v))) { ev.target.value = s; return; } cards.stages[i] = v; for (const c of cards.cards.concat(cards.archive)) if (c.stage === s) c.stage = v; save(); renderCards(); } });
@@ -242,18 +242,48 @@
   }
   dCards.style.width = 'min(840px,100vw)';
 
+  /* ================= the badge: every card in the world looks the same, and the look is a setting of the palace ================= */
+  const BADGE_PX = 128, texCache = new Map(); let imgCache = {};
+  function drawBadge(g, b) {
+    g.clearRect(0, 0, BADGE_PX, BADGE_PX); g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fillStyle = '#6b7280'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke();
+    g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineCap = 'round';
+    if (b.kind === 'emoji' && b.value) { g.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(Array.from(b.value).slice(0, 2).join(''), 64, 70); return true; }
+    if (b.kind === 'png' && b.value) { const im = imgCache[b.value]; if (im && im.complete && im.naturalWidth) { g.drawImage(im, 24, 24, 80, 80); return true; } if (!im) { const n = new Image(); n.onload = () => { texCache.clear(); syncMarkers(true); }; n.src = b.value; imgCache[b.value] = n; } return false; }
+    g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 32, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(64, 50, 3.5, 0, Math.PI * 2); g.fill(); g.lineWidth = 7; g.beginPath(); g.moveTo(64, 63); g.lineTo(64, 80); g.stroke(); // the information icon, white outline
+    return true;
+  }
+  function badgeTex() { const b = cards.badge, key = b.kind + '|' + b.value; if (texCache.has(key)) return texCache.get(key); const c = document.createElement('canvas'); c.width = c.height = BADGE_PX; const ok = drawBadge(c.getContext('2d'), b), t = new THREE.CanvasTexture(c); if (ok) texCache.set(key, t); return t; }
+  function badgeDOM(size) { const c = document.createElement('canvas'); c.width = c.height = BADGE_PX; drawBadge(c.getContext('2d'), cards.badge); c.style.cssText = 'width:' + size + 'px;height:' + size + 'px'; return c; }
+  function openBadge() {
+    document.querySelector('#mpBadge') && document.querySelector('#mpBadge').remove();
+    const w = el('div', { id: 'mpBadge', class: 'mpd open', style: 'transform:none;top:10%;bottom:auto;left:50%;right:auto;margin-left:calc(min(380px,92vw)/-2);width:min(380px,92vw);border-radius:14px;z-index:70;max-height:80vh;overflow:auto' });
+    const prev = el('div', { style: 'display:grid;place-items:center;padding:6px' }), paint = () => { prev.textContent = ''; prev.append(badgeDOM(72)); };
+    const msg = el('div', { class: 'st', text: 'Every card in this world shows this badge.' });
+    const emo = el('input', { placeholder: '🏠  or a letter', maxlength: '4', value: cards.badge.kind === 'emoji' ? cards.badge.value : '' });
+    const set = (b) => { cards.badge = b; texCache.clear(); save(); paint(); syncMarkers(true); renderCards(); };
+    const file = el('input', { type: 'file', accept: 'image/png', onchange: (ev) => { const f = ev.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { if (f.type !== 'image/png') return (msg.textContent = 'That is not a PNG.'); if (im.naturalWidth !== BADGE_PX || im.naturalHeight !== BADGE_PX) return (msg.textContent = 'The PNG must be exactly ' + BADGE_PX + ' × ' + BADGE_PX + ' px. This one is ' + im.naturalWidth + ' × ' + im.naturalHeight + '.'); if (fr.result.length > 80000) return (msg.textContent = 'That PNG is too large (keep it under about 60 KB).'); imgCache[fr.result] = im; set({ kind: 'png', value: fr.result }); msg.textContent = 'Image badge set.'; }; im.onerror = () => (msg.textContent = 'That image could not be read.'); im.src = fr.result; }; fr.readAsDataURL(f); } });
+    w.append(el('header', {}, el('h2', { text: 'Card badge' }), el('button', { class: 'x', type: 'button', text: '×', onclick: () => w.remove() })),
+      el('div', { class: 'body' }, prev, msg,
+        el('button', { type: 'button', text: 'Information icon (standard)', onclick: () => set({ kind: 'info', value: '' }) }),
+        el('label', { text: 'Emoji or a letter' }), el('div', { class: 'row' }, emo, el('button', { type: 'button', class: 'pri', text: 'Use', onclick: () => { const v = emo.value.trim(); if (v) set({ kind: 'emoji', value: v }); } })),
+        el('label', { text: 'Your own PNG: exactly 128 × 128 px, transparent background works best. It is drawn inside the grey circle.' }), file));
+    paint(); document.body.append(w); w.addEventListener('click', (e) => e.stopPropagation()); w.addEventListener('pointerdown', (e) => e.stopPropagation());
+  }
+
   /* ================= pinned cards standing in the world ================= */
   const markers = new Map(); let near = null;
   const chip = el('div', { id: 'mpNear', role: 'button' }); document.body.append(chip);
-  chip.addEventListener('pointerdown', (e) => e.stopPropagation()); chip.onclick = (e) => { e.stopPropagation(); if (!near) return; exitLock(); open.clear(); open.add(near.id); renderCards(); closeAll(); dCards.classList.add('open'); };
-  function label(text, color) { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = 'rgba(16,14,10,.82)'; g.fillRect(0, 0, 512, 128); g.strokeStyle = color; g.lineWidth = 6; g.strokeRect(3, 3, 506, 122); g.fillStyle = '#f4efe6'; g.font = '600 44px system-ui,sans-serif'; g.textBaseline = 'middle'; let t = text || '(untitled)'; while (g.measureText(t).width > 470 && t.length > 4) t = t.slice(0, -2); if (t !== (text || '(untitled)')) t += '…'; g.fillText(t, 20, 66); const tex = new THREE.CanvasTexture(c); return tex; }
-  function syncMarkers() {
+  chip.addEventListener('pointerdown', (e) => e.stopPropagation());
+  function openCard(c) { exitLock(); open.clear(); open.add(c.id); renderCards(); closeAll(); dCards.classList.add('open'); setTimeout(() => { const t = $('.mpcard.open', dCards); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'center', inline: 'center' }); }, 60); }
+  chip.onclick = (e) => { e.stopPropagation(); if (near) openCard(near); };
+  function label(text) { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = 'rgba(16,14,10,.82)'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 122); g.fillStyle = '#f4efe6'; g.font = '600 44px system-ui,sans-serif'; g.textBaseline = 'middle'; let t = text || '(untitled)'; while (g.measureText(t).width > 470 && t.length > 4) t = t.slice(0, -2); if (t !== (text || '(untitled)')) t += '…'; g.fillText(t, 20, 66); return new THREE.CanvasTexture(c); }
+  function syncMarkers(force) {
     const sc = YX.three && YX.three.scene; if (!sc) return; const want = new Map(cards.cards.filter((c) => c.pin).map((c) => [c.id, c]));
-    for (const [id, m] of markers) if (!want.has(id)) { sc.remove(m.g); markers.delete(id); }
+    for (const [id, m] of markers) if (!want.has(id) || force) { sc.remove(m.g); markers.delete(id); }
     for (const [id, c] of want) {
-      const sig = c.title + '|' + c.statusColor; let m = markers.get(id);
+      const sig = c.title; let m = markers.get(id);
       if (m && m.sig !== sig) { sc.remove(m.g); markers.delete(id); m = null; }
-      if (!m) { const g = new THREE.Group(), col = COLORS[c.statusColor === 'white' ? 'yellow' : c.statusColor]; const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), new THREE.MeshBasicMaterial({ color: col })); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(c.title, col), transparent: true, depthWrite: false })); sp.scale.set(2.4, 0.6, 1); sp.position.y = 0.7; g.add(gem, sp); sc.add(g); m = { g, gem, sig }; markers.set(id, m); }
+      if (!m) { const g = new THREE.Group(), bd = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex(), transparent: true, depthWrite: false })), lb = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(c.title), transparent: true, depthWrite: false })); bd.scale.set(0.9, 0.9, 1); bd.userData.mpCard = id; lb.scale.set(2.4, 0.6, 1); lb.position.y = 0.85; lb.visible = false; g.add(bd, lb); sc.add(g); m = { g, bd, lb, sig }; markers.set(id, m); }
       m.g.position.set(c.pin.x, c.pin.y, c.pin.z); m.c = c;
     }
   }
@@ -262,9 +292,49 @@
     if (f0) f0.apply(this, arguments);
     if (!markers.size) { if (near) { near = null; chip.style.display = 'none'; } return; }
     const t = performance.now() / 1000, P = W.player; let best = null, bd = 6;
-    for (const m of markers.values()) { m.gem.rotation.y = t * 1.2; m.g.children[1].position.y = 0.7 + Math.sin(t * 1.6) * 0.06; const d = Math.hypot(m.c.pin.x - P.x, m.c.pin.z - P.z); if (d < bd) { bd = d; best = m.c; } }
-    if (best !== near) { near = best; chip.style.display = near ? 'block' : 'none'; if (near) chip.textContent = '📍 ' + (near.title || '(untitled)') + ' · tap to open'; }
+    for (const m of markers.values()) { m.bd.position.y = Math.sin(t * 1.6 + m.c.pin.x) * 0.05; const d = Math.hypot(m.c.pin.x - P.x, m.c.pin.z - P.z); m.lb.visible = d < 7; if (d < bd) { bd = d; best = m.c; } }
+    if (best !== near) { near = best; chip.style.display = near ? 'block' : 'none'; if (near) chip.textContent = (near.title || '(untitled)') + ' · tap to open'; }
   };
+  // tapping a badge in the view opens its card
+  function pick(px, py) { // what is under a screen point: the nearest surface, or a badge
+    const cv = YX.three.renderer.domElement, r = cv.getBoundingClientRect(), v = new THREE.Vector2((px - r.left) / r.width * 2 - 1, -((py - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, YX.three.camera);
+    const shown = (o) => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
+    const hits = rc.intersectObjects(YX.three.scene.children, true).filter((h) => h.distance > 0.8 && h.distance < 500 && shown(h.object) && (h.object.isSprite || (h.object.isMesh && h.object.material && h.object.material.side !== THREE.BackSide && !(Array.isArray(h.object.material)))));
+    return { hit: hits[0] || null, ray: rc.ray };
+  }
+  const cvs = document.getElementById('stage');
+  if (cvs) cvs.addEventListener('click', (e) => { if (aim || document.querySelector('.mpd.open')) return; const { hit } = pick(e.clientX, e.clientY); if (hit && hit.object.userData && hit.object.userData.mpCard) { const c = cards.cards.find((x) => x.id === hit.object.userData.mpCard); if (c) openCard(c); } });
+
+  /* ================= "add card": a cross to aim, double-tap to place ================= */
+  let aim = null;
+  document.head.append(el('style', { text: '#mpAim{position:fixed;left:50%;top:42%;width:76px;height:76px;margin:-38px 0 0 -38px;z-index:12;touch-action:none;cursor:grab;filter:drop-shadow(0 0 2px #000)}#mpAim svg{width:100%;height:100%;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}#mpAimMsg{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:12;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:999px;background:rgba(20,18,12,.92);border:1px solid rgba(255,216,74,.7);color:#f4efe6;font:500 13px/1.3 system-ui;max-width:92vw}#mpAimMsg button{border:0;border-radius:999px;background:#ffd84a;color:#0a0d12;font:600 12px system-ui;padding:7px 12px}' }));
+  function startAim() {
+    if (aim) return; closeAll(); exitLock();
+    const a = el('div', { id: 'mpAim', 'aria-label': 'Drag to aim, double-tap to place a card' }); a.innerHTML = '<svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="24"/><path d="M38 6v20M38 50v20M6 38h20M50 38h20"/></svg>';
+    const m = el('div', { id: 'mpAimMsg' }, el('span', { text: 'Drag the cross to aim · double-tap to place a card' }), el('button', { type: 'button', text: 'Cancel', onclick: () => endAim() }));
+    document.body.append(a, m); aim = { a, m }; let drag = null, last = 0, moved = 0;
+    a.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); try { a.setPointerCapture(e.pointerId); } catch (x) {} const r = a.getBoundingClientRect(); drag = { dx: e.clientX - (r.left + 38), dy: e.clientY - (r.top + 38) }; moved = 0; a.style.cursor = 'grabbing'; });
+    a.addEventListener('pointermove', (e) => { if (!drag) return; const x = e.clientX - drag.dx, y = e.clientY - drag.dy; moved += 1; a.style.left = x + 'px'; a.style.top = y + 'px'; });
+    a.addEventListener('pointerup', (e) => { e.stopPropagation(); const wasTap = drag && moved < 4; drag = null; a.style.cursor = 'grab'; if (!wasTap) { last = 0; return; } const now = performance.now(); if (now - last < 420) { place(); } else last = now; });
+    a.addEventListener('pointercancel', () => { drag = null; });
+    a.addEventListener('dblclick', (e) => { e.preventDefault(); place(); });
+  }
+  function endAim() { if (!aim) return; aim.a.remove(); aim.m.remove(); aim = null; }
+  function place() {
+    if (!aim) return; const r = aim.a.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, { hit, ray } = pick(x, y);
+    let p;
+    if (hit && !hit.object.isSprite) { p = hit.point.clone(); if (hit.face) { const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); p.addScaledVector(n, 0.4); if (n.y > 0.6) p.y += 1.0; } else p.y += 1.0; }
+    else if (hit) p = hit.point.clone();
+    else { p = ray.at(8, new THREE.Vector3()); p.y = Math.max(1.2, p.y); }
+    endAim(); newCard(null, { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) }); closeAll(); exitLock(); renderCards(); dCards.classList.add('open'); setTimeout(() => { const t = $('[data-f="title"]', dCards); if (t) t.focus(); }, 300);
+  }
+  window.addEventListener('keydown', (e) => { if (aim && e.key === 'Escape') endAim(); });
+  // the sentence "add card" (typed, spoken, or from the suggestions) starts it instead of going to the AI
+  const M = YX.mind, commit0 = M && M.commit; const ADD = /^\s*(please\s+)?(add|new|create|drop|place|put|make)\s+(me\s+)?(a\s+|an\s+|the\s+|one\s+)?(memory\s+)?card(\s+(here|there|anywhere|somewhere))?\s*[.!]?\s*$/i;
+  if (M && commit0) M.commit = function (text) { if (ADD.test(String(text || ''))) { startAim(); return; } return commit0.apply(this, arguments); };
+  const chips = document.getElementById('chips'), addChip = () => { if (!chips || chips.querySelector('.mpAddChip')) return; const b = el('button', { type: 'button', class: 'chip mpAddChip', text: 'Add card' }); b.addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.remove('mpHelp'); startAim(); }); const em = el('em', { text: 'cross to aim' }); b.append(' ', em); chips.insertBefore(b, chips.querySelector('.chip:not(.mpAddChip)')); };
+  if (chips) { addChip(); new MutationObserver(addChip).observe(chips, { childList: true }); }
+  YX.palace = { sync, cards: () => cards, save, startAim };
 
   /* ================= start ================= */
   loadSS(); ss._w = slug(cfg.world);
@@ -272,5 +342,4 @@
   const boot = () => { if (!(W.objs && W.objs.size)) return setTimeout(boot, 400); if (ghOK()) { primeSS(); saveSS(); sync(); } syncMarkers(); };
   if (document.readyState === 'complete') setTimeout(boot, 600); else window.addEventListener('load', () => setTimeout(boot, 600));
   MP.onChange(() => { syncMarkers(); });
-  YX.palace = { sync, cards: () => cards, save };
 })();

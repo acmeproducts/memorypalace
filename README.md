@@ -11,3 +11,6 @@ Open the Pages site of this repo: the world opens at once, no key needed.
   Last update wins. Each file keeps the three versions before the current one; Config → Restore brings one back (it becomes the newest).
   Without a token the page is read-only for that world.
 - Voice uses the browser's speech recognition. "Make it real" (video) was removed with Gemini.
+
+- **Add card anywhere**: say or type "add card" (also under ?). A cross appears: drag it to aim, double-tap to place a blank card there.
+- **Badge**: every card in the world is a grey circle with a white border and an icon (information icon by default). Cards → Badge… sets an emoji/letter or your own PNG, exactly 128 × 128 px. The badge is shared with the world through sync.
