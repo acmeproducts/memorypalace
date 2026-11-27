@@ -836,8 +836,8 @@
     const P = W.player, I = YX.input;
     if (cine.active) { YX.updateCine(dt); }
     else {
-      if (I.tl) P.yaw += 1.9 * dt; if (I.tr) P.yaw -= 1.9 * dt;
-      let mx = (I.r ? 1 : 0) - (I.l ? 1 : 0), mz = (I.f ? 1 : 0) - (I.b ? 1 : 0); const ln = Math.hypot(mx, mz) || 1; mx /= ln; mz /= ln;
+      if (I.tl) P.yaw += 1.9 * dt * (+I.tl || 1); if (I.tr) P.yaw -= 1.9 * dt * (+I.tr || 1); // a thumb stick gives a fraction, keys give 1
+      let mx = (I.r ? (+I.r || 1) : 0) - (I.l ? (+I.l || 1) : 0), mz = (I.f ? (+I.f || 1) : 0) - (I.b ? (+I.b || 1) : 0); const ln = Math.max(1, Math.hypot(mx, mz)); mx /= ln; mz /= ln;
       if ((I.up || I.down) && !P.fly && I.up) P.fly = true;
       const sp = (P.fly ? 15 : 5.2) * (I.run ? 2.3 : 1), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
       const k = 1 - Math.exp(-12 * dt); P.vx = lerp(P.vx, (fx * mz + rx * mx) * sp, k); P.vz = lerp(P.vz, (fz * mz + rz * mx) * sp, k);

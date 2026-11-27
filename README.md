@@ -14,3 +14,5 @@ Open the Pages site of this repo: the world opens at once, no key needed.
 
 - **Add card anywhere**: say or type "add card" (also under ?). A cross appears: drag it to aim, double-tap to place a blank card there.
 - **Badge**: every card in the world is a grey circle with a white border and an icon (information icon by default). Cards → Badge… sets an emoji/letter or your own PNG, exactly 128 × 128 px. The badge is shared with the world through sync.
+
+- **Moving on a phone (like Buzz)**: touch anywhere, a stick appears under your thumb. Up/down walks, left/right turns, how far you push is how fast. One lever on the right sets height (bottom = ground).
