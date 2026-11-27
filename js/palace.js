@@ -69,6 +69,7 @@
     const body = { message: msg, content: enc(JSON.stringify(doc)), branch: cfg.gh.branch || 'main' }; if (sha) body.sha = sha;
     const r = await fetch(ghURL(pathOf(area)), { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, ghHdr()), body: JSON.stringify(body) });
     if (r.status === 409 || r.status === 422) return 'conflict';
+    if (r.status === 404) throw new Error('repo not found, or the token cannot write to it. Check the owner and repo spelling (' + cfg.gh.owner + '/' + cfg.gh.repo + ') and the token.');
     if (!r.ok) throw new Error('GitHub ' + r.status + ': ' + ((await r.json().catch(() => ({}))).message || ''));
     delete etags[pathOf(area)]; return 'ok';
   }
