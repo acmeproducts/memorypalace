@@ -43,7 +43,8 @@ body.mpHelp #mpHow{display:block}
 #mpStick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.55)}
 #mpHint{position:fixed;left:0;right:0;bottom:calc(var(--bar-h,90px) + 90px);text-align:center;color:rgba(255,255,255,.75);font:500 12px/1.6 system-ui;letter-spacing:.08em;z-index:4;pointer-events:none;transition:opacity .6s;text-shadow:0 1px 6px rgba(0,0,0,.7)}
 #mpLev{position:fixed;right:14px;bottom:calc(var(--bar-h,90px) + 22px);width:52px;height:150px;border-radius:14px;background:rgba(8,12,18,.6);border:1px solid rgba(255,255,255,.25);z-index:4;touch-action:none}
-#mpLev .fill{position:absolute;left:7px;right:7px;bottom:7px;border-radius:8px;background:linear-gradient(0deg,#35d0c0,#ffb020 60%,#ff5a3c);opacity:.55}
+#mpLev .fill{display:none}
+#mpLev .mid{position:absolute;left:10px;right:10px;top:50%;height:2px;margin-top:-1px;background:rgba(255,255,255,.5)}
 #mpLev .knob{position:absolute;left:3px;right:3px;height:24px;margin-top:-12px;border-radius:8px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 #mpLev span{position:absolute;left:0;right:0;top:3px;text-align:center;font:700 8px system-ui;letter-spacing:.1em;color:rgba(255,255,255,.55);pointer-events:none}
 body.title #mpLev,body.title #mpHint,body.cinema #mpLev{display:none}
@@ -82,48 +83,47 @@ body.title #mpLev,body.title #mpHint,body.cinema #mpLev{display:none}
     setPH(); Object.defineProperty(cmd, 'placeholder', { get: () => PH, set: () => {} }); // the page keeps rewriting this with key hints; here it stays plain
     send.addEventListener('pointerdown', (e) => e.preventDefault());
     send.onclick = () => { cmd.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); };
-    const chips = $('chips'); chips.prepend(el('div', { id: 'mpHow' }, 'Drag anywhere to walk (up/down) and turn (left/right); the lever on the right sets your height. Tap a person to talk. Aim at something and say “make this taller”. Tap <b>mic</b> to talk, or type. Try one of these:'));
+    const chips = $('chips'); chips.prepend(el('div', { id: 'mpHow' }, 'Touch and hold to fly forward: drag left/right to turn, pull back to climb, push forward to dive. The lever on the right tilts your view. Tap a person to talk. Aim at something and say “make this taller”. Tap <b>mic</b> to talk, or type. Try one of these:'));
     help.onclick = (e) => { e.stopPropagation(); document.body.classList.toggle('mpHelp'); };
     chips.addEventListener('click', (e) => { if (e.target.closest('.chip')) document.body.classList.remove('mpHelp'); });
     document.addEventListener('pointerdown', (e) => { if (document.body.classList.contains('mpHelp') && !e.target.closest('#bar')) document.body.classList.remove('mpHelp'); }, true);
     const bar = $('bar'), setH = () => document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px'); setH(); if (window.ResizeObserver) new ResizeObserver(setH).observe(bar);
   }
 
-  /* ---- one control, as in Buzz: touch anywhere and a stick appears under the thumb. Drag up/down to walk, left/right to turn.
-          How far you push is how fast you go. One lever on the right sets the height: bottom is the ground, up is flying. ---- */
-  const cv = $('stage'), stick = el('div', { id: 'mpStick' }, '<i></i>'), hint = el('div', { id: 'mpHint' }, 'DRAG ANYWHERE TO WALK');
+  /* ---- one control, as in Buzz: touch anywhere and a stick appears under the thumb. While it is down you fly forward.
+          Drag left/right to turn. Pull back (down) to climb, push forward (up) to dive, centred is straight and level.
+          The lever on the right tilts the view up and down, to put the cross on what you want. ---- */
+  const cv = $('stage'), stick = el('div', { id: 'mpStick' }, '<i></i>'), hint = el('div', { id: 'mpHint' }, 'TOUCH AND HOLD TO FLY<br>PULL BACK TO CLIMB');
   document.body.append(stick, hint);
   let sid = null, sx = 0, sy = 0; const R = 58, curve = (v) => Math.sign(v) * Math.pow(Math.abs(v), 1.35);
   const started = () => { const i = $('intro'); return i && i.classList.contains('off'); };
-  const clear = () => { I.f = I.b = I.l = I.r = I.tl = I.tr = I.run = 0; };
-  const onControl = (t) => t.closest && t.closest('#mpLev,#bar,#top,#mpIcons,#mpAim,#mpAimMsg,.mpd,.pop,#mpNear,button');
+  const clear = () => { I.f = I.b = I.l = I.r = I.tl = I.tr = I.up = I.down = I.run = 0; };
   window.addEventListener('pointerdown', (e) => {
-    if (sid !== null || !started() || e.target !== cv || onControl(e.target)) return;
+    if (sid !== null || !started() || e.target !== cv) return;
     sid = e.pointerId; sx = e.clientX; sy = e.clientY; stick.style.transform = 'translate(' + (sx - 60) + 'px,' + (sy - 60) + 'px)'; stick.firstElementChild.style.transform = ''; hint.style.opacity = 0;
+    I.f = 1; // the plane is moving while a finger is down
   }, true);
   window.addEventListener('pointermove', (e) => {
     if (e.pointerId !== sid) return; e.stopImmediatePropagation(); // the page must not also "look" with this finger
     let dx = (e.clientX - sx) / R, dy = (e.clientY - sy) / R; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
     stick.firstElementChild.style.transform = 'translate(' + dx * R * 0.8 + 'px,' + dy * R * 0.8 + 'px)';
     const ax = Math.abs(dx) < 0.07 ? 0 : curve(dx), ay = Math.abs(dy) < 0.07 ? 0 : curve(dy);
-    I.tl = ax < 0 ? -ax : 0; I.tr = ax > 0 ? ax : 0; // left of centre turns left
-    I.f = ay < 0 ? -ay : 0; I.b = ay > 0 ? ay : 0; I.l = I.r = 0; I.run = l > 1.2 ? 1 : 0;
+    I.tl = ax < 0 ? -ax : 0; I.tr = ax > 0 ? ax : 0;      // left of centre turns left
+    I.up = ay > 0 ? ay : 0; I.down = ay < 0 ? -ay : 0;      // pulled back (down the screen) climbs, pushed forward (up the screen) dives
+    I.f = 1;
   }, true);
   const end = (e) => { if (e.pointerId !== sid) return; sid = null; clear(); stick.style.transform = 'translate(-999px,-999px)'; };
   window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true);
   {
-    const lev = el('div', { id: 'mpLev', 'aria-label': 'Height' }, '<b class="fill"></b><b class="knob"></b><span>UP</span>'); document.body.append(lev);
-    let t = 0, lid = null, on = false; const knob = lev.querySelector('.knob'), fill = lev.querySelector('.fill');
-    const draw = () => { const h = lev.clientHeight || 150, y = 12 + (1 - t) * (h - 24); knob.style.top = y + 'px'; fill.style.height = Math.max(0, h - 7 - y) + 'px'; };
-    const from = (e) => { const r = lev.getBoundingClientRect(); t = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 12) / (r.height - 24))); if (t < 0.1) t = 0; on = true; draw(); };
+    const lev = el('div', { id: 'mpLev', 'aria-label': 'Look up or down' }, '<b class="mid"></b><b class="fill"></b><b class="knob"></b><span>LOOK</span>'); document.body.append(lev);
+    let t = 0.5, lid = null; const knob = lev.querySelector('.knob');
+    const draw = () => { const h = lev.clientHeight || 150, y = 12 + (1 - t) * (h - 24); knob.style.top = y + 'px'; };
+    const from = (e) => { const r = lev.getBoundingClientRect(); t = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 12) / (r.height - 24))); if (Math.abs(t - 0.5) < 0.05) t = 0.5; draw(); apply(); };
+    const apply = () => { W.player.pitch = (t - 0.5) * 2 * 1.25; };
     lev.addEventListener('pointerdown', (e) => { e.stopPropagation(); lid = e.pointerId; try { lev.setPointerCapture(e.pointerId); } catch (x) {} from(e); });
     lev.addEventListener('pointermove', (e) => { if (e.pointerId === lid) from(e); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) lev.addEventListener(ev, (e) => { if (e.pointerId === lid) lid = null; });
-    setInterval(() => { // the lever is a height: climb or descend toward it
-      if (!on) return; const P = W.player, target = t === 0 ? 1.7 : 1.7 + Math.pow(t, 1.6) * 80;
-      I.up = P.y < target - 0.5 && t > 0 ? 1 : 0; I.down = (P.y > target + 0.5 && (P.fly || t > 0)) ? 1 : 0;
-      if (t === 0 && !P.fly) { on = false; I.up = I.down = 0; }
-    }, 60);
+    lev.addEventListener('dblclick', () => { t = 0.5; draw(); apply(); });
     draw(); window.addEventListener('resize', draw);
   }
   const hp = setInterval(() => { if (started()) { clearInterval(hp); setTimeout(() => { hint.style.opacity = 0; }, 8000); } }, 500);

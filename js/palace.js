@@ -30,9 +30,25 @@
 .mpb{display:flex;gap:10px;overflow:auto;align-items:flex-start;padding:10px 12px 40px}.mpcol{flex:0 0 250px;background:#eceef1;border-radius:10px;padding:8px;min-height:80px}.mpcol.over{outline:2px solid #3b82f6}.mpcol h4{margin:0 0 6px;font:600 13px/1 system-ui;display:flex;justify-content:space-between;gap:4px;align-items:center}.mpd .mpcol h4 input.lane{border:1px solid transparent;background:transparent;font:600 14px system-ui;padding:4px 6px;flex:1;min-width:0}.mpd .mpcol h4 input.lane:focus{background:#fff;border-color:#cfd3d9}
 .mpcard{background:#fff;border:1px solid #dfe2e7;border-radius:9px;padding:8px 9px;margin-bottom:7px;cursor:grab}.mpcard.dragging{opacity:.4}.mpcard .line{display:flex;align-items:center;gap:7px}.mpcard .ttl{flex:1;font-weight:700;color:#1f6feb;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:none;border:0;padding:0;text-align:left}
 .mpcard .sd{width:12px;height:12px;border-radius:50%;border:1px solid #6b7280;cursor:pointer;flex:none;padding:0}.mpcard .chip{font-size:11.5px;color:#5b6270;border:1px solid #dfe2e7;border-radius:999px;padding:1px 7px}
-.mpcard .det{margin-top:8px;display:none}.mpcard.open .det{display:block}.mpcard .md{padding:7px 9px;background:#f8fafc;border:1px solid #dfe2e7;border-radius:8px;min-height:44px;white-space:pre-wrap;word-break:break-word;cursor:text}.mpcard .md a{color:#1d4ed8}
+.mpcard .det{margin-top:8px}.mpcard .md{padding:7px 9px;background:#f8fafc;border:1px solid #dfe2e7;border-radius:8px;min-height:44px;white-space:pre-wrap;word-break:break-word;cursor:text}.mpcard .md a{color:#1d4ed8}
 #mpNear{position:fixed;left:50%;bottom:calc(var(--bar-h,150px) + 16px);transform:translateX(-50%);z-index:29;display:none;padding:9px 16px;border-radius:999px;border:1px solid rgba(255,216,74,.7);background:rgba(20,18,12,.9);color:#f4efe6;font:600 13px/1 system-ui;cursor:pointer;max-width:80vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){#mpIcons{top:auto;bottom:calc(var(--bar-h,150px) + 70px)}}
+
+.mpcol{flex:0 0 min(88vw,330px)}
+.mpcard{position:relative;cursor:default;padding:9px 10px;touch-action:pan-y}.mpcard.hit{border-color:#3b82f6}.mpcard.dragging{opacity:.55;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.mpcard .line{display:flex;align-items:center;gap:8px;padding-right:56px}.mpcard .ttl{flex:0 1 auto;max-width:100%}
+.mpcard .lk{display:inline-flex;align-items:center;gap:8px;flex:none}.mpcard .lk a,.mpcard .lk span.empty{font-size:12px;text-decoration:none;color:#1f6feb}.mpcard .lk .empty{color:#9ca3af}
+.mpcard .sd{width:14px;height:14px;padding:0}.mpcard .pal{gap:6px;flex-wrap:wrap;margin:6px 0 0}.mpcard .pal button{width:20px;height:20px;border-radius:50%;border:1px solid #6b7280;padding:0}
+.mpcard .ic{position:absolute;top:8px;border:0!important;background:transparent!important;padding:2px!important;color:#1f6feb;display:inline-flex}.mpcard .ic svg{width:15px;height:15px;fill:currentColor}.mpcard .ic.cp{right:30px}.mpcard .ic.ar{right:8px}
+.mpcard .ctags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.mpcard .chip{font-size:12px;color:#5b6270;border:1px solid #dfe2e7;border-radius:999px;padding:2px 8px;background:#fff;display:inline-flex;align-items:center;gap:2px}.mpcard .chip.plat,.mpcard .chip.lin,.mpcard button.tsb{color:#1f6feb}
+.mpcard .chip button{border:0;background:none;padding:0 2px;font-size:14px;line-height:1}.mpcard .chip .sx{cursor:pointer;font-weight:800;color:#999}
+.mpcard .det.collapsed{display:none}.mpcard .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mpcard .f{display:flex;flex-direction:column;gap:3px;min-width:0}.mpcard .f.full{grid-column:1/-1}.mpcard .f.pull{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mpcard .f label{font-size:11px;color:#5b6270;font-weight:600;margin:0}.mpcard select{max-width:100%;text-overflow:ellipsis}
+.mpcard .ite{display:flex;flex-direction:column;gap:5px}.mpcard .ite-a{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}.mpcard .ite-r{display:flex;gap:5px}.mpcard .ite-w{position:relative;flex:1;display:flex}.mpcard .ite-w input{flex:1;padding-right:26px}.mpcard .ite-x{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0!important;background:none!important;padding:0 4px!important;font-size:16px;color:#5b6270}
+.mpcard .ite-l{font-size:10px;color:#5b6270;font-weight:600;text-transform:uppercase;letter-spacing:.04em}.mpcard .ite-s{display:flex;flex-wrap:wrap;gap:4px}
+.mpcard .md{padding:8px 10px;background:#f8fafc;border:1px solid #dfe2e7;border-radius:10px;min-height:72px;white-space:normal;word-break:break-word;line-height:1.45;cursor:text}.mpcard .md p{margin:0 0 8px}.mpcard .md p:last-child{margin-bottom:0}.mpcard .md ul{margin:0 0 8px 18px;padding:0}.mpcard .md a{color:#1d4ed8;text-decoration:underline}.mpcard .md code{background:#e2e8f0;padding:1px 4px;border-radius:4px;font-size:12px}.mpcard .md pre{background:#0f172a;color:#e2e8f0;padding:8px;border-radius:8px;overflow:auto}.mpcard .md .ph{color:#94a3b8}.mpcard .md img{max-width:100%;border-radius:8px}
+.mpcard .att{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:12.5px}.mpcard .att li{display:flex;justify-content:space-between;gap:8px;align-items:center}.mpcard .att button{border:0;background:none;padding:0 4px;font-size:16px;color:#777}.mpcard .ae{display:flex;flex-direction:column;gap:6px}.mpcard .att-add{display:inline-flex;align-self:flex-start;cursor:pointer;font-size:12px;color:#1f6feb;border:1px dashed #cfd3d9;border-radius:8px;padding:5px 10px}
+.mpcol h4 .tw{border:0;background:none;padding:0 4px;font-size:14px}
 ` }));
   const ic = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = d; return s; };
   const ICO = {
@@ -76,7 +92,7 @@
 
   /* ================= areas: where each kind of data lives locally and how it is applied ================= */
   const CK = (a) => 'mp.local.' + (slug(cfg.world) || '_') + '.' + a;
-  function cardsDefault() { return { stages: ['Learn', 'Reviewing', 'Known'], cards: [], archive: [], badge: { kind: 'info', value: '' } }; }
+  function cardsDefault() { return { stages: ['Done', 'Doing', 'Next'], platforms: ['Gemini', 'Claude', 'ChatGPT', 'Perplexity'], cards: [], archive: [], collapsed: {}, cardCollapsed: {}, badge: { kind: 'info', value: '' } }; }
   let cards = (() => { try { const c = JSON.parse(localStorage.getItem(CK('cards')) || 'null'); if (c && Array.isArray(c.cards)) return c; } catch (e) {} return cardsDefault(); })();
   let inv = (() => { try { const c = JSON.parse(localStorage.getItem(CK('inventory')) || 'null'); if (Array.isArray(c)) return c; } catch (e) {} return []; })();
   let applying = false;
@@ -85,7 +101,7 @@
     inventory: { get: () => inv, set: (d) => { inv = Array.isArray(d) ? d : []; try { localStorage.setItem(CK('inventory'), JSON.stringify(inv)); } catch (e) {} paintInv(); } },
     cards: { get: () => cards, set: (d) => { cards = normCards(d); localStorage.setItem(CK('cards'), JSON.stringify(cards)); texCache.clear(); renderCards(); syncMarkers(true); } },
   };
-  function normCards(d) { d = d && Array.isArray(d.cards) ? d : cardsDefault(); d.stages = Array.isArray(d.stages) && d.stages.length ? d.stages : cardsDefault().stages; d.archive = Array.isArray(d.archive) ? d.archive : []; if (!d.badge || !d.badge.kind) d.badge = { kind: 'info', value: '' }; return d; }
+  function normCards(d) { d = d && Array.isArray(d.cards) ? d : cardsDefault(); d.stages = Array.isArray(d.stages) && d.stages.length ? d.stages : cardsDefault().stages; d.archive = Array.isArray(d.archive) ? d.archive : []; if (!d.badge || !d.badge.kind) d.badge = { kind: 'info', value: '' }; if (!Array.isArray(d.platforms) || !d.platforms.length) d.platforms = cardsDefault().platforms; d.collapsed = d.collapsed || {}; d.cardCollapsed = d.cardCollapsed || {}; for (const c of d.cards.concat(d.archive)) { c.platform = c.platform || d.platforms[0]; c.lineage = c.lineage || 'pre-base'; c.dev = c.dev || ''; c.live = c.live || ''; c.files = Array.isArray(c.files) ? c.files : []; c.tags = Array.isArray(c.tags) ? c.tags : []; c.notes = c.notes || ''; c.statusColor = c.statusColor || 'gray'; } return d; }
 
   /* ================= sync: last update wins; the file keeps the last three earlier versions ================= */
   const SK = () => 'mp.sync.' + slug(cfg.world);
@@ -140,7 +156,7 @@
   /* ================= config drawer ================= */
   function drawer(id, title) { const d = el('aside', { class: 'mpd', id, role: 'dialog', 'aria-label': title }); d.append(el('header', {}, el('h2', { text: title }), el('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: () => closeAll(), text: '×' })), el('div', { class: 'body' })); d.addEventListener('click', (e) => e.stopPropagation()); d.addEventListener('pointerdown', (e) => e.stopPropagation()); document.body.append(d); return d; }
   const dCfg = drawer('mpCfg', 'Config'), dCards = drawer('mpCards', 'Cards');
-  function closeAll() { dCfg.classList.remove('open'); dCards.classList.remove('open'); }
+  function closeAll() { try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {} dCfg.classList.remove('open'); dCards.classList.remove('open'); }
   function openCfg(focus, said) { closeAll(); exitLock(); paintCfg(said); dCfg.classList.add('open'); if (focus === 'ai') setTimeout(() => { const i = $('#mpk-' + (MP.chain()[0] || cfg.order[0]), dCfg); if (i) i.focus(); }, 250); }
   MP.openDrawer = (what, said) => openCfg(what, said);
   bCfg.onclick = (e) => { e.stopPropagation(); dCfg.classList.contains('open') ? closeAll() : openCfg(); };
@@ -189,59 +205,141 @@
     }
   }
 
-  /* ================= cards (the kanban card, in the palace) ================= */
+  /* ================= cards: the card from kanban.html, in the palace ================= */
+  const PLATFORMS0 = ['Gemini', 'Claude', 'ChatGPT', 'Perplexity'], LINEAGES = ['pre-base', 'base', 'pre-ship', 'ship', 'post-ship', 'post-ship-plus-1', 'post-ship-plus-x'];
   const COLORS = { gray: '#9ca3af', red: '#ef4444', yellow: '#eab308', green: '#22c55e', blue: '#3b82f6', orange: '#f97316', white: '#ffffff', black: '#111827' }, CN = Object.keys(COLORS);
+  const normColor = (c) => (CN.includes(String(c || '').trim().toLowerCase()) ? String(c).trim().toLowerCase() : 'gray');
+  const normLineage = (v) => (LINEAGES.includes(String(v || '').trim().toLowerCase()) ? String(v).trim().toLowerCase() : LINEAGES[0]);
+  const normTags = (v) => { const arr = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : []; return [...new Set(arr.map((x) => String(x == null ? '' : x).trim().toLowerCase()).filter(Boolean))].sort((a, b) => a.localeCompare(b)); };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const safeUrl = (u) => (/^https?:\/\//i.test(u) ? u : '');
-  function md(s) { // small and safe: **bold**, `code`, "text--url" links, bare links, - lists, line breaks
-    let h = esc(s || '');
-    h = h.replace(/([^\s][^\n]*?)--(https?:\/\/[^\s<]+)/g, (m, t, u) => '<a href="' + safeUrl(u) + '" target="_blank" rel="noopener">' + t.trim() + '</a>').replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, (m, a, u) => (m.includes('href=') ? m : a + '<a href="' + safeUrl(u) + '" target="_blank" rel="noopener">' + u + '</a>'));
-    h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/^- (.*)$/gm, '• $1');
-    return h;
+  /* links and notes: the same rules as kanban.html, plus bare domains. "https://" and the ".com" may be left out. */
+  const SCHEME = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//, TLDS = 'com|org|net|io|ai|dev|app|co|edu|gov|me|us|uk|info|xyz|tv|gg|ly|fm|so|sh|cc|ca|de|fr|jp|in|au|nl|se|ch|be|it|es|ru|cn|kr|br|mx';
+  function normalizeUrl(url) { const v = String(url || '').trim(); if (!v) return ''; if (SCHEME.test(v)) return v; if (/^[\w.-]+\.[a-zA-Z]{2,}(?:[\/:?#]|$)/.test(v)) return 'https://' + v; if (/^[\w-]+$/.test(v)) return 'https://' + v + '.com'; return v; }
+  function normalizeShorthandUrl(url) { const raw = String(url || '').trim(); if (!raw) return ''; if (SCHEME.test(raw)) return raw; const m = raw.match(/^([^\/?#]+)(.*)$/); if (!m) return 'https://' + raw; let host = m[1]; const rest = m[2]; if (!host.includes('.')) host += '.com'; return 'https://' + host + rest; }
+  function shorthandToMarkdown(text) {
+    return String(text || '').replace(/(^|[\s(>])([A-Za-z0-9][^\n<>()\[\]]*?\S)\s*--\s*([^\s<>()]+)(?=$|[\s),.!?])/g, (match, prefix, label, rawUrl) => { const l = label.trim(), u = normalizeShorthandUrl(rawUrl); if (!l || !u) return match; return prefix + '[**' + l + '**](' + u + ')'; });
+  }
+  function preprocessNotes(s) {
+    const chunks = [], protect = (t) => t.replace(/!?\[[^\]]+\]\([^)]+\)/g, (m) => { chunks.push(m); return '\u0001' + (chunks.length - 1) + '\u0002'; });
+    let t = protect(String(s || ''));
+    t = shorthandToMarkdown(t); t = protect(t);
+    t = t.replace(/https?:\/\/[^\s<>"]+/g, (raw) => { const tr = raw.replace(/[),.;!?]+$/g, ''), suffix = raw.slice(tr.length); let label = 'link'; try { label = (new URL(tr).hostname || '').replace(/^www\./i, '') || 'link'; } catch (e) { return raw; } return '[' + label + '](' + tr + ')' + suffix; });
+    t = protect(t);
+    t = t.replace(new RegExp('(^|[\\s(>])((?:www\\.)?[a-z0-9][a-z0-9-]*(?:\\.[a-z0-9-]+)*\\.(?:' + TLDS + ')(?:[/?#][^\\s<>"]*)?)(?=$|[\\s),.;!?])', 'gi'), (m, pre, dom) => { const tr = dom.replace(/[),.;!?]+$/g, ''); return pre + '[' + tr.replace(/^www\./i, '').replace(/\/$/, '') + '](https://' + tr + ')'; });
+    return t.replace(/\u0001(\d+)\u0002/g, (_, i) => chunks[+i]);
+  }
+  const linkify = (s) => String(s || '').replace(/(?<!\]\()https?:\/\/[^\s)]+(?![^<]*>)/g, '<a href="$&" target="_blank" rel="noopener">$&</a>');
+  const inline = (t) => String(t || '').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  function renderMarkdown(source) {
+    const lines = esc(preprocessNotes(source || '')).replace(/!\[[^\]]*\]\((data:image\/[a-zA-Z0-9+.-]+;base64,[^)]+)\)/g, '<img src="$1" alt="pasted"/>').split(/\r?\n/); let html = '', inList = false, inCode = false;
+    for (const line of lines) {
+      if (line.startsWith('```')) { html += inCode ? '</code></pre>' : '<pre><code>'; inCode = !inCode; continue; }
+      if (inCode) { html += line + '\n'; continue; }
+      const li = line.match(/^\s*[-*]\s+(.*)$/); if (li) { if (!inList) { html += '<ul>'; inList = true; } html += '<li>' + inline(linkify(li[1])) + '</li>'; continue; }
+      if (inList) { html += '</ul>'; inList = false; } if (/^\s*$/.test(line)) continue;
+      const h = line.match(/^#{1,3} (.*)$/); html += h ? '<p><strong>' + inline(linkify(h[1])) + '</strong></p>' : '<p>' + inline(linkify(line)) + '</p>';
+    }
+    if (inList) html += '</ul>'; if (inCode) html += '</code></pre>'; return html;
   }
   const save = () => { try { localStorage.setItem(CK('cards'), JSON.stringify(cards)); } catch (e) {} touch('cards'); };
   const posOf = (stage) => { const l = cards.cards.filter((c) => c.stage === stage); return l.length ? Math.max(...l.map((c) => c.pos || 0)) + 1 : 0; };
-  function newCard(stage, pin) { const now = Date.now(), c = { id: uid(), title: '', stage: stage || cards.stages[0], room: '', statusColor: 'gray', tags: [], notes: '', pin: pin || null, pos: posOf(stage || cards.stages[0]), createdAt: now, updatedAt: now }; cards.cards.push(c); open.add(c.id); save(); renderCards(); syncMarkers(); setTimeout(() => { const t = $('[data-f="title"]', dCards); if (t) t.focus(); }, 60); }
-  function upd(c, patch, rerender) { Object.assign(c, patch, { updatedAt: Date.now() }); save(); if (rerender) renderCards(); syncMarkers(); }
-  const open = new Set();
+  const tagHistory = () => normTags([].concat(...cards.cards.concat(cards.archive).map((c) => c.tags || []))).filter((t) => !dismissed().includes(t));
+  const dismissed = () => { try { return JSON.parse(localStorage.getItem('mp.tags.dismissed') || '[]'); } catch (e) { return []; } };
+  const dismiss = (t) => { try { localStorage.setItem('mp.tags.dismissed', JSON.stringify(normTags(dismissed().concat(t)))); } catch (e) {} };
+  function cardDefaults(d) { const now = Date.now(); return Object.assign({ id: uid(), title: '', platform: (cards.platforms || PLATFORMS0)[0], stage: cards.stages[0], lineage: LINEAGES[0], dev: '', live: '', statusColor: 'gray', tags: [], notes: '', files: [], pin: null, pos: 0, createdAt: now, updatedAt: now }, d); }
+  function newCard(stage, pin) { const st = stage || cards.stages[0], c = cardDefaults({ stage: st, pin: pin || null, pos: posOf(st) }); cards.cards.push(c); cards.cardCollapsed[c.id] = false; query = ''; save(); renderCards(); syncMarkers(); setTimeout(() => { const t = $('[data-card="' + c.id + '"] [data-f="title"]', dCards); if (t) t.focus(); }, 80); return c; }
+  function dupCard(c) { const n = Object.assign({}, c, { id: uid(), title: (c.title || '(untitled)') + ' (copy)', createdAt: Date.now(), updatedAt: Date.now(), pos: posOf(c.stage), pin: null, tags: (c.tags || []).slice(), files: (c.files || []).map((f) => Object.assign({}, f)) }); cards.cards.push(n); save(); renderCards(); }
+  function upd(c, patch, rerender) { Object.assign(c, patch, { updatedAt: Date.now() }); c.tags = normTags(c.tags); c.dev = String(c.dev || '').trim(); c.live = String(c.live || '').trim(); save(); if (rerender !== false) renderCards(); syncMarkers(); }
+  let query = '';
+  const matches = (c) => { if (!query) return true; const q = query.toLowerCase(); return [c.title, c.notes, c.platform, c.lineage, c.stage, (c.tags || []).join(' ')].join('\n').toLowerCase().includes(q); };
   function here() { const P = W.player, f = { x: -Math.sin(P.yaw), z: -Math.cos(P.yaw) }; return { x: +(P.x + f.x * 3).toFixed(2), y: +Math.max(1.2, P.y).toFixed(2), z: +(P.z + f.z * 3).toFixed(2) }; }
-  function go(c) { if (!c.pin) return; const p = c.pin, P = W.player, dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz) || 1, tx = p.x - dx / d * 3, tz = p.z - dz / d * 3; YX.setPose({ x: tx, y: Math.max(P.y, 1.6), z: tz, yaw: Math.atan2(-(p.x - tx), -(p.z - tz)), pitch: 0 }); closeAll(); }
-  function cardEl(c) {
-    const e = el('div', { class: 'mpcard' + (open.has(c.id) ? ' open' : ''), draggable: 'true' });
-    e.addEventListener('dragstart', (ev) => { e.classList.add('dragging'); ev.dataTransfer.setData('text/plain', c.id); }); e.addEventListener('dragend', () => e.classList.remove('dragging'));
-    const dot = el('button', { class: 'sd', type: 'button', title: 'Status colour', style: 'background:' + COLORS[c.statusColor], onclick: () => upd(c, { statusColor: CN[(CN.indexOf(c.statusColor) + 1) % CN.length] }, true) });
-    e.append(el('div', { class: 'line' }, dot, el('button', { class: 'ttl', type: 'button', text: c.title || '(untitled)', onclick: () => { open.has(c.id) ? open.delete(c.id) : open.add(c.id); renderCards(); } }), c.room ? el('span', { class: 'chip', text: c.room }) : null, el('button', { type: 'button', class: 'chip', title: c.pin ? 'Go to where this card is pinned' : 'Not pinned in the world', text: c.pin ? '📍' : '·', onclick: () => go(c) })));
-    const det = el('div', { class: 'det' });
-    const f = (label, node) => el('div', {}, el('label', { text: label }), node);
-    const title = el('input', { 'data-f': 'title', value: c.title, onchange: (ev) => upd(c, { title: ev.target.value.trim() }, true) });
-    const stage = el('select', { onchange: (ev) => upd(c, { stage: ev.target.value, pos: posOf(ev.target.value) }, true) }, cards.stages.map((s) => el('option', { value: s, text: s, ...(s === c.stage ? { selected: '' } : {}) })));
-    const room = el('input', { value: c.room, placeholder: 'e.g. kitchen, fountain', onchange: (ev) => upd(c, { room: ev.target.value.trim() }, true) });
-    const tags = el('input', { value: (c.tags || []).join(', '), placeholder: 'comma, separated', onchange: (ev) => upd(c, { tags: ev.target.value.split(',').map((t) => t.trim()).filter(Boolean) }, true) });
-    const view = el('div', { class: 'md', 'data-placeholder': 'Notes or linktext--url' }); view.innerHTML = md(c.notes) || '<span style="color:#94a3b8">Notes or linktext--url</span>';
-    const ta = el('textarea', { rows: '5', style: 'display:none', placeholder: 'Notes or linktext--url' }); ta.value = c.notes;
-    view.onclick = (ev) => { if (ev.target.closest('a')) return; view.style.display = 'none'; ta.style.display = ''; ta.focus(); }; ta.onblur = () => { upd(c, { notes: ta.value }); view.innerHTML = md(c.notes) || '<span style="color:#94a3b8">Notes or linktext--url</span>'; ta.style.display = 'none'; view.style.display = ''; };
-    det.append(f('Title', title), el('div', { class: 'row' }, f('Column', stage), f('Room', room)), f('Tags', tags), f('Notes', el('div', {}, view, ta)),
-      el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap' }, el('button', { type: 'button', text: c.pin ? '📍 Re-pin here' : '📍 Pin here', onclick: () => upd(c, { pin: here() }, true) }), c.pin ? el('button', { type: 'button', text: 'Go there', onclick: () => go(c) }) : null, c.pin ? el('button', { type: 'button', text: 'Unpin', onclick: () => upd(c, { pin: null }, true) }) : null, el('button', { type: 'button', text: 'Badge…', onclick: () => openBadge() }), el('span', { style: 'flex:1' }), el('button', { type: 'button', text: 'Archive', onclick: () => { cards.cards = cards.cards.filter((x) => x !== c); cards.archive.unshift(c); save(); renderCards(); syncMarkers(); } })),
-      el('div', { class: 'muted', text: 'Updated ' + new Date(c.updatedAt).toLocaleString() }));
-    e.append(det); return e;
+  function go(c) { if (!c.pin) return; const p = c.pin, P = W.player, dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz) || 1, tx = p.x - dx / d * 3, tz = p.z - dz / d * 3; YX.setPose({ x: tx, y: Math.max(P.y, 1.6), z: tz, yaw: Math.atan2(-(p.x - tx), -(p.z - tz)), pitch: P.pitch || 0 }); closeAll(); }
+  const SVG_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h11v13H8V8Zm-3-5h11v3H8a3 3 0 0 0-3 3v8H5V3Z"/></svg>', SVG_ARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h5v2H3V5h5l1-2Zm1 7h2v8h-2v-8Zm4 0h2v8h-2v-8ZM8 10h2v8H8v-8Zm-1 10h10a2 2 0 0 0 2-2V8H5v10a2 2 0 0 0 2 2Z"/></svg>';
+  const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+  const fmtBytes = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+
+  function tagEditor(tagArr, changed) { // the kanban tag editor: chips, type + Enter, suggestions from every tag in the palace
+    const wrap = el('div', { class: 'ite' }), assigned = el('div', { class: 'ite-a' }), tagIn = el('input', { placeholder: 'type tag, press Enter', autocapitalize: 'none', autocomplete: 'off', enterkeyhint: 'done' }), sugLabel = el('div', { class: 'ite-l', text: 'Suggestions (tap to add · × to dismiss)' }), sug = el('div', { class: 'ite-s' }), clr = el('button', { type: 'button', class: 'ite-x', text: '×', style: 'display:none', 'aria-label': 'Clear tag input' });
+    const inRow = el('div', { class: 'ite-r' }, el('div', { class: 'ite-w' }, tagIn, clr), el('button', { type: 'button', text: 'Add', onclick: () => commit() }));
+    wrap.append(assigned, inRow, sugLabel, sug);
+    for (const ev of ['click', 'pointerdown', 'pointerup']) wrap.addEventListener(ev, (e) => e.stopPropagation());
+    const noBlur = (n) => n.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the keyboard and focus in the input
+    const chip = (t, onx) => { const c = el('span', { class: 'chip' }, t + ' '); const b = el('button', { type: 'button', title: 'remove tag', text: '×' }); noBlur(b); b.onclick = (e) => { e.stopPropagation(); onx(); }; c.append(b); return c; };
+    function paintA() { assigned.textContent = ''; tagArr.forEach((t) => assigned.append(chip(t, () => { tagArr.splice(tagArr.indexOf(t), 1); paintA(); paintS(); changed(); }))); }
+    function paintS() { sug.textContent = ''; const q = tagIn.value.trim().toLowerCase(), show = q.length > 0; sugLabel.style.display = sug.style.display = show ? '' : 'none'; clr.style.display = show ? '' : 'none'; if (!show) return;
+      tagHistory().filter((t) => !tagArr.includes(t) && t.includes(q)).forEach((t) => { const c = el('span', { class: 'chip' }); const tx = el('span', { text: t }), x = el('span', { class: 'sx', text: '×', title: 'dismiss suggestion' }); c.append(tx, ' ', x); noBlur(c); c.onclick = (e) => { e.stopPropagation(); if (e.target === x) { dismiss(t); paintS(); return; } if (!tagArr.includes(t)) { tagArr.push(t); tagArr.sort(); paintA(); paintS(); changed(); } tagIn.focus(); }; sug.append(c); }); }
+    function commit() { const raw = tagIn.value.trim(); if (!raw) return; raw.split(/[,\s]+/).forEach((p) => { const t = p.trim().toLowerCase(); if (t && !tagArr.includes(t)) tagArr.push(t); }); tagArr.sort(); tagIn.value = ''; paintA(); paintS(); changed(); }
+    noBlur(clr); clr.onclick = (e) => { e.stopPropagation(); tagIn.value = ''; paintS(); tagIn.focus(); };
+    tagIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); e.stopPropagation(); commit(); } });
+    tagIn.addEventListener('input', () => { if (/[,\s]$/.test(tagIn.value) && tagIn.value.trim()) commit(); else paintS(); });
+    tagIn.addEventListener('blur', () => { if (tagIn.value.trim()) commit(); });
+    paintA(); paintS(); return wrap;
   }
+
+  function cardEl(c) {
+    const collapsed = cards.cardCollapsed[c.id] !== false, e = el('article', { class: 'mpcard' + (query && matches(c) ? ' hit' : ''), 'data-card': c.id });
+    // the working copy: edits go here, and are saved when focus leaves the card's detail (as in kanban.html)
+    const m = { title: c.title || '', platform: c.platform, stage: c.stage, lineage: normLineage(c.lineage), dev: c.dev || '', live: c.live || '', tagArr: (c.tags || []).slice(), notes: c.notes || '', files: (c.files || []).slice() };
+    const saveInline = () => { const patch = { title: m.title.trim() || '(untitled)', platform: m.platform, stage: m.stage, lineage: m.lineage, dev: m.dev.trim(), live: m.live.trim(), tags: m.tagArr.slice(), notes: m.notes.trim(), files: m.files.slice() };
+      if (patch.title === c.title && patch.platform === c.platform && patch.stage === c.stage && patch.lineage === normLineage(c.lineage) && patch.dev === (c.dev || '') && patch.live === (c.live || '') && patch.notes === (c.notes || '') && JSON.stringify(patch.tags) === JSON.stringify(c.tags || []) && JSON.stringify(patch.files) === JSON.stringify(c.files || [])) return;
+      if (patch.stage !== c.stage) patch.pos = posOf(patch.stage); upd(c, patch); };
+    const title = el('button', { class: 'ttl', type: 'button', text: c.title || '(untitled)', title: collapsed ? 'Expand card' : 'Collapse card', onclick: (ev) => { ev.stopPropagation(); cards.cardCollapsed[c.id] = !collapsed; save(); renderCards(); } });
+    const link = (label, url) => { const u = normalizeUrl(url); if (!u) return el('span', { class: 'empty', text: label }); const a = el('a', { text: label, href: u, target: '_blank', rel: 'noopener' }); a.addEventListener('click', (ev) => ev.stopPropagation()); return a; };
+    const dot = el('button', { class: 'sd', type: 'button', title: 'Status: ' + normColor(c.statusColor), 'aria-label': 'Change status colour', style: 'background:' + COLORS[normColor(c.statusColor)] + (normColor(c.statusColor) === 'white' ? ';border:1px solid #cbd5e1' : ';border:0') });
+    const pal = el('div', { class: 'pal', style: 'display:none' }); CN.forEach((n) => pal.append(el('button', { type: 'button', title: n, style: 'background:' + COLORS[n] + (n === 'white' ? ';border:1px solid #cbd5e1' : ''), onclick: (ev) => { ev.stopPropagation(); upd(c, { statusColor: n }); } })));
+    dot.onclick = (ev) => { ev.stopPropagation(); pal.style.display = pal.style.display === 'none' ? 'flex' : 'none'; };
+    const copy = el('button', { class: 'ic cp', type: 'button', title: 'Duplicate card', 'aria-label': 'Duplicate card', onclick: (ev) => { ev.stopPropagation(); dupCard(c); } }); copy.innerHTML = SVG_COPY;
+    const arch = el('button', { class: 'ic ar', type: 'button', title: 'Archive card', 'aria-label': 'Archive card', onclick: (ev) => { ev.stopPropagation(); cards.cards = cards.cards.filter((x) => x !== c); cards.archive.unshift(c); save(); renderCards(); syncMarkers(); } }); arch.innerHTML = SVG_ARCH;
+    e.append(el('div', { class: 'line' }, title, el('span', { class: 'lk' }, link('Dev', c.dev), link('Live', c.live), dot)), pal, copy, arch);
+    const chips = el('div', { class: 'ctags' }); const sc = (t, cls) => { const b = el('button', { type: 'button', class: 'chip tsb ' + (cls || ''), text: t, title: 'Search: ' + t, onclick: (ev) => { ev.stopPropagation(); setQuery(t); } }); return b; };
+    chips.append(sc(c.platform, 'plat'), sc(normLineage(c.lineage), 'lin')); (c.tags || []).forEach((t) => chips.append(sc(t))); e.append(chips);
+    if (c.pin) { const pb = el('button', { type: 'button', class: 'chip tsb', text: '📍 go there', onclick: (ev) => { ev.stopPropagation(); go(c); } }); chips.append(pb); }
+    const det = el('div', { class: 'det' + (collapsed ? ' collapsed' : '') }); for (const ev of ['pointerdown', 'pointerup']) det.addEventListener(ev, (x) => x.stopPropagation());
+    det.addEventListener('focusout', (ev) => { if (det.contains(ev.relatedTarget)) return; saveInline(); });
+    const field = (label, node, full) => el('div', { class: 'f' + (full ? ' full' : '') }, el('label', { text: label }), node);
+    const sel = (opts, cur, on) => { const s = el('select', { onchange: (ev) => on(ev.target.value) }); opts.forEach((o) => s.append(el('option', Object.assign({ value: o, text: o }, o === cur ? { selected: '' } : {})))); return s; };
+    const titleIn = el('input', { 'data-f': 'title', value: m.title, placeholder: 'Card title', oninput: (ev) => { m.title = ev.target.value; } });
+    const plats = (cards.platforms || PLATFORMS0).includes(m.platform) ? cards.platforms : (cards.platforms || PLATFORMS0).concat(m.platform);
+    const urlIn = (key, ph) => el('input', { value: m[key], placeholder: ph, inputmode: 'url', autocapitalize: 'none', autocomplete: 'off', oninput: (ev) => { m[key] = ev.target.value; }, onblur: (ev) => { const n = normalizeUrl(ev.target.value); if (n !== ev.target.value) { ev.target.value = n; m[key] = n; } } });
+    const notesIn = el('textarea', { rows: '4', placeholder: 'Notes or linktext--url' }); notesIn.value = m.notes; const prev = el('div', { class: 'md', tabindex: '0', 'data-placeholder': 'Notes or linktext--url' });
+    const showPrev = () => { notesIn.style.display = 'none'; prev.style.display = ''; prev.innerHTML = m.notes ? renderMarkdown(m.notes) : '<span class="ph">Notes or linktext--url</span>'; };
+    notesIn.oninput = () => { m.notes = notesIn.value; }; notesIn.onblur = () => { const n = preprocessNotes(notesIn.value); if (n !== notesIn.value) notesIn.value = n; m.notes = notesIn.value; showPrev(); };
+    prev.onclick = (ev) => { if (ev.target.closest('a')) return; if (String(window.getSelection && window.getSelection()).length) return; ev.stopPropagation(); prev.style.display = 'none'; notesIn.style.display = ''; notesIn.focus(); };
+    const files = el('ul', { class: 'att' }); const paintFiles = () => { files.textContent = ''; if (!m.files.length) { files.append(el('span', { class: 'muted', text: 'No attachments' })); return; }
+      m.files.forEach((f, i) => { const li = el('li', {}); const meta = [f.type, typeof f.size === 'number' ? fmtBytes(f.size) : ''].filter(Boolean).join(' • '), nm = (f.name || 'attachment') + (meta ? ' (' + meta + ')' : ''); if (f.data) li.append(el('a', { href: f.data, download: f.name || 'attachment', target: '_blank', rel: 'noopener', text: nm })); else li.append(el('span', { text: nm })); const rm = el('button', { type: 'button', text: '×', title: 'Remove attachment', onclick: (ev) => { ev.stopPropagation(); m.files.splice(i, 1); paintFiles(); saveInline(); } }); li.append(rm); files.append(li); }); }; paintFiles();
+    const fileIn = el('input', { type: 'file', multiple: '', hidden: '' }); fileIn.onchange = async (ev) => { for (const f of Array.from(ev.target.files || [])) { if (f.size > 350 * 1024) { setStatus('bad', f.name + ' is over 350 KB, too big to keep in the palace.'); continue; } m.files.push({ name: f.name, type: f.type, size: f.size, data: await readFile(f) }); } ev.target.value = ''; paintFiles(); saveInline(); };
+    const add = el('label', { class: 'att-add', text: '＋ Add files' }, fileIn); for (const ev of ['click', 'pointerdown', 'pointerup']) add.addEventListener(ev, (x) => x.stopPropagation());
+    const pins = el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap' }, el('button', { type: 'button', text: c.pin ? '📍 Re-pin here' : '📍 Pin here', onclick: () => upd(c, { pin: here() }) }), c.pin ? el('button', { type: 'button', text: 'Unpin', onclick: () => upd(c, { pin: null }) }) : null, el('button', { type: 'button', text: 'Badge…', onclick: () => openBadge() }));
+    prev.style.display = 'none'; showPrev();
+    det.append(el('div', { class: 'grid' }, field('Title', titleIn, true), el('div', { class: 'f full pull' }, field('Platform', sel(plats, m.platform, (v) => { m.platform = v; })), field('Lane', sel(cards.stages.includes(m.stage) ? cards.stages : cards.stages.concat(m.stage), m.stage, (v) => { m.stage = v; })), field('Lineage', sel(LINEAGES, m.lineage, (v) => { m.lineage = v; }))), field('Dev Link', urlIn('dev', 'https://dev…')), field('Live Link', urlIn('live', 'https://live…')),
+      field('Tags', tagEditor(m.tagArr, () => {}), true), field('Notes', el('div', {}, notesIn, prev), true), field('Attachments', el('div', { class: 'ae' }, files, add), true)), pins, el('div', { class: 'muted', text: 'Updated ' + new Date(c.updatedAt).toLocaleString() }));
+    e.append(det);
+    // touch drag between lanes: hold the title row for a moment, then move
+    let hold = 0, drag = null; const startDrag = (ev) => { drag = { id: ev.pointerId }; e.classList.add('dragging'); try { e.setPointerCapture(ev.pointerId); } catch (x) {} };
+    e.querySelector('.line').addEventListener('pointerdown', (ev) => { if (ev.target.closest('button,a,input,select,textarea')) return; hold = setTimeout(() => startDrag(ev), 350); });
+    e.addEventListener('pointermove', (ev) => { if (drag) { ev.preventDefault(); const t = document.elementFromPoint(ev.clientX, ev.clientY), col = t && t.closest('.mpcol'); dCards.querySelectorAll('.mpcol.over').forEach((x) => x.classList.remove('over')); if (col) col.classList.add('over'); } else if (hold && (Math.abs(ev.movementX) + Math.abs(ev.movementY) > 6)) { clearTimeout(hold); hold = 0; } });
+    const done = (ev) => { clearTimeout(hold); hold = 0; if (!drag) return; drag = null; e.classList.remove('dragging'); const t = document.elementFromPoint(ev.clientX, ev.clientY), col = t && t.closest('.mpcol'); dCards.querySelectorAll('.mpcol.over').forEach((x) => x.classList.remove('over'));
+      if (col && col.dataset.stage) { const st = col.dataset.stage, peers = [...col.querySelectorAll('.mpcard')].filter((x) => x !== e); let before = null; for (const p of peers) { const r = p.getBoundingClientRect(); if (ev.clientY < r.top + r.height / 2) { before = cards.cards.find((x) => x.id === p.dataset.card); break; } }
+        c.stage = st; const lane = cards.cards.filter((x) => x.stage === st && x !== c).sort((a, b) => (a.pos || 0) - (b.pos || 0)); const idx = before ? lane.indexOf(before) : lane.length; lane.splice(idx, 0, c); lane.forEach((x, i) => { x.pos = i; }); c.updatedAt = Date.now(); save(); renderCards(); } };
+    e.addEventListener('pointerup', done); e.addEventListener('pointercancel', done);
+    return e;
+  }
+  function setQuery(q) { query = q; renderCards(); const s = $('#mpQ', dCards); if (s) s.value = q; }
   function renderCards() {
-    const b = $('.body', dCards); if (!b) return; b.style.padding = '0'; b.textContent = '';
-    b.append(el('div', { class: 'row', style: 'padding:10px 12px 0' }, el('button', { class: 'pri', type: 'button', text: '+ New card', onclick: () => newCard() }), el('button', { type: 'button', text: 'Badge…', onclick: () => openBadge() }), el('button', { type: 'button', text: '+ Column', onclick: () => { const n = (prompt('Column name') || '').trim(); if (n && !cards.stages.includes(n)) { cards.stages.push(n); save(); renderCards(); } } }), el('span', { class: 'muted', text: cards.cards.length + ' cards' })));
+    const b = $('.body', dCards); if (!b) return; if (document.activeElement && dCards.contains(document.activeElement) && document.activeElement.id !== 'mpQ') document.activeElement.blur(); b.style.padding = '0'; b.textContent = '';
+    const q = el('input', { id: 'mpQ', type: 'search', placeholder: 'Search cards, tags…', value: query, style: 'flex:1;min-width:120px', oninput: (ev) => { query = ev.target.value.trim(); clearTimeout(q._t); q._t = setTimeout(() => { renderCards(); const n = $('#mpQ', dCards); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); } });
+    b.append(el('div', { class: 'row', style: 'padding:10px 12px 0;flex-wrap:wrap' }, el('button', { class: 'pri', type: 'button', text: '+ New card', onclick: () => newCard() }), el('button', { type: 'button', text: '+ Lane', onclick: () => { const n = (prompt('Lane name') || '').trim(); if (n && !cards.stages.includes(n)) { cards.stages.push(n); save(); renderCards(); } } }), el('button', { type: 'button', text: 'Badge…', onclick: () => openBadge() }), q, el('span', { class: 'muted', text: cards.cards.length + ' cards' })));
     const board = el('div', { class: 'mpb' });
     for (const s of cards.stages) {
-      const lane = el('input', { class: 'lane', value: s, 'aria-label': 'Column name', spellcheck: 'false', onchange: (ev) => { const v = ev.target.value.trim(), i = cards.stages.indexOf(s); if (!v || (v !== s && cards.stages.includes(v))) { ev.target.value = s; return; } cards.stages[i] = v; for (const c of cards.cards.concat(cards.archive)) if (c.stage === s) c.stage = v; save(); renderCards(); } });
-      const isEmpty = !cards.cards.some((c) => c.stage === s) && cards.stages.length > 1;
-      const col = el('div', { class: 'mpcol' }, el('h4', {}, lane, isEmpty ? el('button', { type: 'button', text: '×', title: 'Remove empty column', style: 'padding:0 8px', onclick: () => { cards.stages = cards.stages.filter((x) => x !== s); save(); renderCards(); } }) : null, el('button', { type: 'button', text: '+', style: 'padding:0 8px', onclick: () => newCard(s) })));
-      col.addEventListener('dragover', (ev) => { ev.preventDefault(); col.classList.add('over'); }); col.addEventListener('dragleave', () => col.classList.remove('over'));
-      col.addEventListener('drop', (ev) => { ev.preventDefault(); col.classList.remove('over'); const c = cards.cards.find((x) => x.id === ev.dataTransfer.getData('text/plain')); if (c) upd(c, { stage: s, pos: posOf(s) }, true); });
-      cards.cards.filter((c) => c.stage === s).sort((a, b) => (a.pos || 0) - (b.pos || 0) || a.createdAt - b.createdAt).forEach((c) => col.append(cardEl(c)));
+      const lane = el('input', { class: 'lane', value: s, 'aria-label': 'Lane name', spellcheck: 'false', onchange: (ev) => { const v = ev.target.value.trim(), i = cards.stages.indexOf(s); if (!v || (v !== s && cards.stages.includes(v))) { ev.target.value = s; return; } cards.stages[i] = v; if (cards.collapsed[s] != null) { cards.collapsed[v] = cards.collapsed[s]; delete cards.collapsed[s]; } for (const c of cards.cards.concat(cards.archive)) if (c.stage === s) c.stage = v; save(); renderCards(); } });
+      const inLane = cards.cards.filter((c) => c.stage === s), isEmpty = !inLane.length && cards.stages.length > 1, lc = !!cards.collapsed[s];
+      const col = el('div', { class: 'mpcol', 'data-stage': s }, el('h4', {}, el('button', { type: 'button', class: 'tw', text: lc ? '▸' : '▾', title: lc ? 'Expand lane' : 'Collapse lane', onclick: () => { cards.collapsed[s] = !lc; save(); renderCards(); } }), lane, el('span', { class: 'muted', text: String(inLane.length) }), isEmpty ? el('button', { type: 'button', text: '×', title: 'Remove empty lane', style: 'padding:0 8px', onclick: () => { cards.stages = cards.stages.filter((x) => x !== s); save(); renderCards(); } }) : null, el('button', { type: 'button', text: '+', style: 'padding:0 8px', onclick: () => newCard(s) })));
+      if (!lc) inLane.filter(matches).sort((a, b) => (a.pos || 0) - (b.pos || 0) || a.createdAt - b.createdAt).forEach((c) => col.append(cardEl(c)));
       board.append(col);
     }
-    // cards whose column was removed elsewhere still show
-    const orphan = cards.cards.filter((c) => !cards.stages.includes(c.stage)); if (orphan.length) { const col = el('div', { class: 'mpcol' }, el('h4', { text: 'Other' })); orphan.forEach((c) => col.append(cardEl(c))); board.append(col); }
+    const orphan = cards.cards.filter((c) => !cards.stages.includes(c.stage)); if (orphan.length) { const col = el('div', { class: 'mpcol' }, el('h4', {}, el('b', { text: 'Other' }))); orphan.forEach((c) => col.append(cardEl(c))); board.append(col); }
     b.append(board);
-    if (cards.archive.length) { const d = el('details', { style: 'padding:0 12px 30px' }, el('summary', { text: 'Archived (' + cards.archive.length + ')' })); cards.archive.forEach((c) => d.append(el('div', { class: 'ver' }, el('span', { text: c.title || '(untitled)' }), el('span', { class: 'row' }, el('button', { type: 'button', text: 'Restore', onclick: () => { cards.archive = cards.archive.filter((x) => x !== c); c.stage = cards.stages.includes(c.stage) ? c.stage : cards.stages[0]; cards.cards.push(c); upd(c, {}, true); } }), el('button', { type: 'button', text: 'Delete', onclick: () => { if (confirm('Delete for good?')) { cards.archive = cards.archive.filter((x) => x !== c); save(); renderCards(); } } }))))); b.append(d); }
+    if (cards.archive.length) { const d = el('details', { style: 'padding:0 12px 30px' }, el('summary', { text: 'Archive (' + cards.archive.length + ')' })); cards.archive.forEach((c) => d.append(el('div', { class: 'ver' }, el('span', { text: c.title || '(untitled)' }), el('span', { class: 'row' }, el('button', { type: 'button', text: 'Restore', onclick: () => { cards.archive = cards.archive.filter((x) => x !== c); if (!cards.stages.includes(c.stage)) c.stage = cards.stages[0]; cards.cards.push(c); upd(c, {}); } }), el('button', { type: 'button', text: 'Delete', onclick: () => { if (confirm('Delete for good?')) { cards.archive = cards.archive.filter((x) => x !== c); save(); renderCards(); } } }))))); d.append(el('button', { type: 'button', text: 'Empty archive', onclick: () => { if (confirm('Delete everything in the archive?')) { cards.archive = []; save(); renderCards(); } } })); b.append(d); }
   }
   dCards.style.width = 'min(840px,100vw)';
 
@@ -277,7 +375,7 @@
   const markers = new Map(); let near = null;
   const chip = el('div', { id: 'mpNear', role: 'button' }); document.body.append(chip);
   chip.addEventListener('pointerdown', (e) => e.stopPropagation());
-  function openCard(c) { exitLock(); open.clear(); open.add(c.id); renderCards(); closeAll(); dCards.classList.add('open'); setTimeout(() => { const t = $('.mpcard.open', dCards); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'center', inline: 'center' }); }, 60); }
+  function openCard(c) { exitLock(); cards.cardCollapsed[c.id] = false; query = ''; renderCards(); closeAll(); dCards.classList.add('open'); setTimeout(() => { const t = $('[data-card="' + c.id + '"]', dCards); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'center', inline: 'center' }); }, 60); }
   chip.onclick = (e) => { e.stopPropagation(); if (near) openCard(near); };
   function label(text) { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = 'rgba(16,14,10,.82)'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 122); g.fillStyle = '#f4efe6'; g.font = '600 44px system-ui,sans-serif'; g.textBaseline = 'middle'; let t = text || '(untitled)'; while (g.measureText(t).width > 470 && t.length > 4) t = t.slice(0, -2); if (t !== (text || '(untitled)')) t += '…'; g.fillText(t, 20, 66); return new THREE.CanvasTexture(c); }
   function syncMarkers(force) {
@@ -286,7 +384,7 @@
     for (const [id, c] of want) {
       const sig = c.title; let m = markers.get(id);
       if (m && m.sig !== sig) { sc.remove(m.g); markers.delete(id); m = null; }
-      if (!m) { const g = new THREE.Group(), bd = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex(), transparent: true, depthWrite: false })), lb = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(c.title), transparent: true, depthWrite: false })); bd.scale.set(0.9, 0.9, 1); bd.userData.mpCard = id; lb.scale.set(2.4, 0.6, 1); lb.position.y = 0.85; lb.visible = false; g.add(bd, lb); sc.add(g); m = { g, bd, lb, sig }; markers.set(id, m); }
+      if (!m) { const g = new THREE.Group(), bd = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex(), transparent: true, depthWrite: false })), lb = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(c.title), transparent: true, depthWrite: false })); bd.scale.set(0.3, 0.3, 1); bd.userData.mpCard = id; lb.scale.set(1.2, 0.3, 1); lb.position.y = 0.3; lb.visible = false; g.add(bd, lb); sc.add(g); m = { g, bd, lb, sig }; markers.set(id, m); }
       m.g.position.set(c.pin.x, c.pin.y, c.pin.z); m.c = c;
     }
   }
@@ -295,7 +393,7 @@
     if (f0) f0.apply(this, arguments);
     if (!markers.size) { if (near) { near = null; chip.style.display = 'none'; } return; }
     const t = performance.now() / 1000, P = W.player; let best = null, bd = 6;
-    for (const m of markers.values()) { m.bd.position.y = Math.sin(t * 1.6 + m.c.pin.x) * 0.05; const d = Math.hypot(m.c.pin.x - P.x, m.c.pin.z - P.z); m.lb.visible = d < 7; if (d < bd) { bd = d; best = m.c; } }
+    for (const m of markers.values()) {  const d = Math.hypot(m.c.pin.x - P.x, m.c.pin.z - P.z); m.lb.visible = d < 7; if (d < bd) { bd = d; best = m.c; } }
     if (best !== near) { near = best; chip.style.display = near ? 'block' : 'none'; if (near) chip.textContent = (near.title || '(untitled)') + ' · tap to open'; }
   };
   // tapping a badge in the view opens its card
@@ -310,22 +408,20 @@
 
   /* ================= "add card": a cross to aim, double-tap to place ================= */
   let aim = null;
-  document.head.append(el('style', { text: '#mpAim{position:fixed;left:50%;top:42%;width:76px;height:76px;margin:-38px 0 0 -38px;z-index:12;touch-action:none;filter:drop-shadow(0 0 2px #000)}#mpAim svg{width:100%;height:100%;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}#mpAimMsg{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:12;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:999px;background:rgba(20,18,12,.92);border:1px solid rgba(255,216,74,.7);color:#f4efe6;font:500 13px/1.3 system-ui;max-width:92vw}#mpAimMsg button{border:0;border-radius:999px;background:#ffd84a;color:#0a0d12;font:600 12px system-ui;padding:7px 12px}' }));
+  document.head.append(el('style', { text: '#mpAim{position:fixed;left:50%;top:50%;width:88px;height:88px;margin:-44px 0 0 -44px;z-index:12;touch-action:none;filter:drop-shadow(0 0 2px #000)}#mpAim svg{width:100%;height:100%;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}#mpAimMsg{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:12;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:999px;background:rgba(20,18,12,.92);border:1px solid rgba(255,216,74,.7);color:#f4efe6;font:500 13px/1.3 system-ui;max-width:92vw}#mpAimMsg button{border:0;border-radius:999px;background:#ffd84a;color:#0a0d12;font:600 12px system-ui;padding:7px 12px}' }));
   function startAim() {
     if (aim) return; closeAll(); exitLock();
-    const a = el('div', { id: 'mpAim', 'aria-label': 'Drag to aim, double-tap to place a card' }); a.innerHTML = '<svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="24"/><path d="M38 6v20M38 50v20M6 38h20M50 38h20"/></svg>';
-    const m = el('div', { id: 'mpAimMsg' }, el('span', { text: 'Drag the cross to aim · double-tap to place a card' }), el('button', { type: 'button', text: 'Cancel', onclick: () => endAim() }));
-    document.body.append(a, m); aim = { a, m }; let drag = null, last = 0, moved = 0;
-    a.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); try { a.setPointerCapture(e.pointerId); } catch (x) {} const r = a.getBoundingClientRect(); drag = { dx: e.clientX - (r.left + 38), dy: e.clientY - (r.top + 38) }; moved = 0; });
-    a.addEventListener('pointermove', (e) => { if (!drag) return; const x = e.clientX - drag.dx, y = e.clientY - drag.dy; moved += 1; a.style.left = x + 'px'; a.style.top = y + 'px'; });
-    a.addEventListener('pointerup', (e) => { e.stopPropagation(); const wasTap = drag && moved < 4; drag = null; if (!wasTap) { last = 0; return; } const now = performance.now(); if (now - last < 420) { place(); } else last = now; });
-    a.addEventListener('pointercancel', () => { drag = null; });
+    const a = el('div', { id: 'mpAim', 'aria-label': 'Double-tap the cross to place a card where it points' }); a.innerHTML = '<svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="24"/><path d="M38 6v20M38 50v20M6 38h20M50 38h20"/></svg>';
+    const m = el('div', { id: 'mpAimMsg' }, el('span', { text: 'Point the cross at it · double-tap the cross' }), el('button', { type: 'button', text: 'Cancel', onclick: () => endAim() }));
+    document.body.append(a, m); aim = { a, m }; let last = 0, lx = 0, ly = 0;
+    a.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); lx = e.clientX; ly = e.clientY; });
+    a.addEventListener('pointerup', (e) => { e.stopPropagation(); if (Math.hypot(e.clientX - lx, e.clientY - ly) > 12) { last = 0; return; } const now = performance.now(); if (now - last < 450) place(); else last = now; });
   }
   function endAim() { if (!aim) return; aim.a.remove(); aim.m.remove(); aim = null; }
   function place() {
     if (!aim) return; const r = aim.a.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, { hit, ray } = pick(x, y);
     let p;
-    if (hit && !hit.object.isSprite) { p = hit.point.clone(); if (hit.face) { const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); p.addScaledVector(n, 0.4); if (n.y > 0.6) p.y += 1.0; } else p.y += 1.0; }
+    if (hit && !hit.object.isSprite) { p = hit.point.clone(); if (hit.face) { const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); p.addScaledVector(n, 0.12); } }
     else if (hit) p = hit.point.clone();
     else { p = ray.at(8, new THREE.Vector3()); p.y = Math.max(1.2, p.y); }
     endAim(); newCard(null, { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) }); closeAll(); exitLock(); renderCards(); dCards.classList.add('open'); setTimeout(() => { const t = $('[data-f="title"]', dCards); if (t) t.focus(); }, 300);

@@ -843,7 +843,7 @@
       const k = 1 - Math.exp(-12 * dt); P.vx = lerp(P.vx, (fx * mz + rx * mx) * sp, k); P.vz = lerp(P.vz, (fz * mz + rz * mx) * sp, k);
       let nx = clamp(P.x + P.vx * dt, -520, 520), nz = clamp(P.z + P.vz * dt, -520, 520);
       P.x = nx; P.z = nz;
-      if (P.fly) { P.y = clamp(P.y + ((I.up ? 1 : 0) - (I.down ? 1 : 0)) * sp * 0.7 * dt, 1.7, 400); if (P.y <= 1.701 && I.down) P.fly = false; }
+      if (P.fly) { P.y = clamp(P.y + ((+I.up || 0) - (+I.down || 0)) * sp * 0.7 * dt, 1.7, 400); if (P.y <= 1.701 && I.down) P.fly = false; }
       else P.y = lerp(P.y, 1.7, 1 - Math.exp(-9 * dt));
       const moving = Math.hypot(P.vx, P.vz); bobT += dt * moving * 1.5;
       if (YX.insideTick) YX.insideTick(dt);

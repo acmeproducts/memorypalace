@@ -13,7 +13,7 @@ Open the Pages site of this repo: the world opens at once, no key needed.
 - Phone only: no keyboard or mouse controls. Voice uses the browser's speech recognition. "Make it real" (video) was removed with Gemini.
 
 - **Inventory** (Config): everything you build, grouped by what you said, plus pinned cards. Tap one to jump there. It syncs with the world.
-- **Add card anywhere**: say or type "add card" (also under ?). A cross appears: drag it to aim, double-tap to place a blank card there.
+- **Add card anywhere**: say or type "add card" (also under ?). A cross stays at the centre of the screen: point it at something (the lever tilts the view) and double-tap the cross. The card badge goes exactly where it points.
 - **Badge**: every card in the world is a grey circle with a white border and an icon (information icon by default). Cards → Badge… sets an emoji/letter or your own PNG, exactly 128 × 128 px. The badge is shared with the world through sync.
 
-- **Moving on a phone (like Buzz)**: touch anywhere, a stick appears under your thumb. Up/down walks, left/right turns, how far you push is how fast. One lever on the right sets height (bottom = ground).
+- **Moving on a phone (like Buzz)**: touch and hold anywhere and you fly forward; a stick appears under your thumb. Drag left/right to turn, pull back to climb, push forward to dive, centred is level. The lever on the right tilts the view to put the cross on something.
