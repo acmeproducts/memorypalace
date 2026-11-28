@@ -8,6 +8,7 @@
   const el = (tag, attrs, html) => { const e = document.createElement(tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; };
 
   document.head.append(el('style', {}, `
+kbd,#bHelp,#popHelp,#bar .hint{display:none!important}
 /* opening: the name, one button */
 #intro .tband.top>*,#intro .try,#intro .how3,#intro .caps,#intro .cta .or{display:none!important}
 #intro .tband{min-height:0!important;background:transparent!important;padding:0}
@@ -49,6 +50,10 @@ body.title #mpLev,body.title #mpHint,body.cinema #mpLev{display:none}
 #mpIcons{top:64px}body.title #mpIcons{display:none}
 @media(max-width:640px){#mpIcons{top:64px;bottom:auto}}
 `));
+
+  /* ---- phone only: nothing on screen talks about keys or a mouse ---- */
+  const mic0 = $('mic'); if (mic0) mic0.removeAttribute('title');
+  document.querySelectorAll('[title*="Space"],[title*="Esc"]').forEach((n) => n.removeAttribute('title'));
 
   /* ---- the menu button ---- */
   const top = $('top'), tools = top && top.querySelector('.tools');
@@ -93,7 +98,7 @@ body.title #mpLev,body.title #mpHint,body.cinema #mpLev{display:none}
   const clear = () => { I.f = I.b = I.l = I.r = I.tl = I.tr = I.run = 0; };
   const onControl = (t) => t.closest && t.closest('#mpLev,#bar,#top,#mpIcons,#mpAim,#mpAimMsg,.mpd,.pop,#mpNear,button');
   window.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' || sid !== null || !started() || e.target !== cv || onControl(e.target)) return;
+    if (sid !== null || !started() || e.target !== cv || onControl(e.target)) return;
     sid = e.pointerId; sx = e.clientX; sy = e.clientY; stick.style.transform = 'translate(' + (sx - 60) + 'px,' + (sy - 60) + 'px)'; stick.firstElementChild.style.transform = ''; hint.style.opacity = 0;
   }, true);
   window.addEventListener('pointermove', (e) => {
@@ -106,7 +111,7 @@ body.title #mpLev,body.title #mpHint,body.cinema #mpLev{display:none}
   }, true);
   const end = (e) => { if (e.pointerId !== sid) return; sid = null; clear(); stick.style.transform = 'translate(-999px,-999px)'; };
   window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true);
-  if (matchMedia('(pointer: coarse)').matches) {
+  {
     const lev = el('div', { id: 'mpLev', 'aria-label': 'Height' }, '<b class="fill"></b><b class="knob"></b><span>UP</span>'); document.body.append(lev);
     let t = 0, lid = null, on = false; const knob = lev.querySelector('.knob'), fill = lev.querySelector('.fill');
     const draw = () => { const h = lev.clientHeight || 150, y = 12 + (1 - t) * (h - 24); knob.style.top = y + 'px'; fill.style.height = Math.max(0, h - 7 - y) + 'px'; };
@@ -120,6 +125,6 @@ body.title #mpLev,body.title #mpHint,body.cinema #mpLev{display:none}
       if (t === 0 && !P.fly) { on = false; I.up = I.down = 0; }
     }, 60);
     draw(); window.addEventListener('resize', draw);
-  } else hint.remove();
+  }
   const hp = setInterval(() => { if (started()) { clearInterval(hp); setTimeout(() => { hint.style.opacity = 0; }, 8000); } }, 500);
 })();

@@ -9,7 +9,7 @@
   const uid = () => Math.random().toString(36).slice(2, 10);
   const slug = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   const device = (() => { try { let d = localStorage.getItem('mp.device'); if (!d) { d = 'dev-' + uid(); localStorage.setItem('mp.device', d); } return d; } catch (e) { return 'dev-' + uid(); } })();
-  const AREAS = ['world', 'cards'];
+  const AREAS = ['world', 'cards', 'inventory'];
 
   /* ================= styles and icons ================= */
   document.head.append(el('style', { text: `
@@ -78,9 +78,11 @@
   const CK = (a) => 'mp.local.' + (slug(cfg.world) || '_') + '.' + a;
   function cardsDefault() { return { stages: ['Learn', 'Reviewing', 'Known'], cards: [], archive: [], badge: { kind: 'info', value: '' } }; }
   let cards = (() => { try { const c = JSON.parse(localStorage.getItem(CK('cards')) || 'null'); if (c && Array.isArray(c.cards)) return c; } catch (e) {} return cardsDefault(); })();
+  let inv = (() => { try { const c = JSON.parse(localStorage.getItem(CK('inventory')) || 'null'); if (Array.isArray(c)) return c; } catch (e) {} return []; })();
   let applying = false;
   const A = {
-    world: { get: () => { const d = YX.serialize(); delete d.player; return d; }, set: (d) => { applying = true; try { YX.restore(d, { instant: true, player: false }); try { localStorage.setItem('yanchu.world.v1', JSON.stringify(YX.serialize())); } catch (e) {} } finally { applying = false; } } },
+    world: { get: () => { const d = YX.serialize(); delete d.player; return d; }, set: (d) => { applying = true; try { YX.restore(d, { instant: true, player: false }); known = null; try { localStorage.setItem('yanchu.world.v1', JSON.stringify(YX.serialize())); } catch (e) {} } finally { applying = false; } } },
+    inventory: { get: () => inv, set: (d) => { inv = Array.isArray(d) ? d : []; try { localStorage.setItem(CK('inventory'), JSON.stringify(inv)); } catch (e) {} paintInv(); } },
     cards: { get: () => cards, set: (d) => { cards = normCards(d); localStorage.setItem(CK('cards'), JSON.stringify(cards)); texCache.clear(); renderCards(); syncMarkers(true); } },
   };
   function normCards(d) { d = d && Array.isArray(d.cards) ? d : cardsDefault(); d.stages = Array.isArray(d.stages) && d.stages.length ? d.stages : cardsDefault().stages; d.archive = Array.isArray(d.archive) ? d.archive : []; if (!d.badge || !d.badge.kind) d.badge = { kind: 'info', value: '' }; return d; }
@@ -117,7 +119,7 @@
     } catch (e) { setStatus('bad', 'Sync failed: ' + (e.message || e)); }
     busy = false;
   }
-  const hasContent = (area) => area === 'world' ? W.objs && W.objs.size > 0 : cards.cards.length > 0 || cards.archive.length > 0;
+  const hasContent = (area) => area === 'inventory' ? inv.length > 0 : area === 'world' ? W.objs && W.objs.size > 0 : cards.cards.length > 0 || cards.archive.length > 0;
   function loadSSIfNeeded() { if (!ss._w || ss._w !== slug(cfg.world)) { loadSS(); ss._w = slug(cfg.world); } }
   async function push(area, remote, forceData) {
     for (let tries = 0; tries < 4; tries++) {
@@ -150,6 +152,7 @@
     if (said) b.append(el('div', { class: 'st', text: 'Needs an AI key: “' + said + '”. Add one below and it runs right away.' }));
     b.append(el('h3', { text: 'World' }), el('label', { text: 'World name (same name on any device = same world)' }), el('input', { id: 'mpWorld', value: cfg.world, placeholder: 'e.g. my-house', autocomplete: 'off' }),
       el('div', { class: 'st', id: 'mpSync', text: status.text || 'Saved on this device only.' }), el('div', { class: 'row' }, el('button', { class: 'pri', type: 'button', text: 'Save & sync now', onclick: saveCfg }), el('button', { type: 'button', text: 'Test GitHub', onclick: testGH })));
+    b.append(el('h3', { text: 'Inventory' }), el('div', { id: 'mpInv' })); paintInv();
     b.append(el('h3', { text: 'GitHub storage' }), el('div', { class: 'muted', text: 'Where the world and cards are kept: palace/<world>/world.json and cards.json. Each file keeps the three versions before the current one. Last update wins.' }),
       el('div', { class: 'row' }, el('div', {}, el('label', { text: 'Owner' }), el('input', { id: 'mpOwner', value: cfg.gh.owner, placeholder: 'acmeproducts' })), el('div', {}, el('label', { text: 'Repo' }), el('input', { id: 'mpRepo', value: cfg.gh.repo, placeholder: 'stuff' })), el('div', {}, el('label', { text: 'Branch' }), el('input', { id: 'mpBranch', value: cfg.gh.branch || 'main' }))),
       el('label', { text: 'Token (fine-grained, Contents: read & write on that repo)' }), el('input', { id: 'mpTok', type: 'password', value: cfg.gh.token, autocomplete: 'off', placeholder: 'github_pat_…' }));
@@ -179,7 +182,7 @@
     const box = $('#mpVers'); if (!box) return; box.textContent = ''; if (!ghOK()) { box.append(el('div', { class: 'muted', text: 'Set a world name and repo to keep earlier versions.' })); return; }
     for (const area of AREAS) {
       let r; try { r = await ghGet(area, true); } catch (e) { box.append(el('div', { class: 'muted', text: area + ': ' + e.message })); continue; }
-      const sec = el('div', {}, el('b', { text: area === 'world' ? 'World' : 'Cards' })); box.append(sec);
+      const sec = el('div', {}, el('b', { text: area.charAt(0).toUpperCase() + area.slice(1) })); box.append(sec);
       const list = r && r.doc ? [{ cur: true, rev: r.doc.rev, updatedAt: r.doc.updatedAt, by: r.doc.by, data: r.doc.data }].concat(r.doc.history || []) : [];
       if (!list.length) sec.append(el('div', { class: 'muted', text: 'Nothing saved yet.' }));
       list.forEach((v) => sec.append(el('div', { class: 'ver' }, el('span', { text: (v.cur ? 'current · ' : '') + new Date(v.updatedAt).toLocaleString() + ' · ' + (v.by === device ? 'this device' : v.by || '?') }), v.cur ? null : el('button', { type: 'button', text: 'Restore', onclick: async () => { if (!confirm('Restore the ' + area + ' from ' + new Date(v.updatedAt).toLocaleString() + '? It becomes the newest version for every device.')) return; try { A[area].set(JSON.parse(JSON.stringify(v.data))); ss[area].hash = ''; ss[area].localAt = Date.now(); saveSS(); await push(area, undefined); saveSS(); setStatus('ok', 'Restored ' + area + '.'); paintVersions(); } catch (e) { setStatus('bad', 'Restore failed: ' + (e.message || e)); } } }))));
@@ -307,17 +310,16 @@
 
   /* ================= "add card": a cross to aim, double-tap to place ================= */
   let aim = null;
-  document.head.append(el('style', { text: '#mpAim{position:fixed;left:50%;top:42%;width:76px;height:76px;margin:-38px 0 0 -38px;z-index:12;touch-action:none;cursor:grab;filter:drop-shadow(0 0 2px #000)}#mpAim svg{width:100%;height:100%;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}#mpAimMsg{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:12;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:999px;background:rgba(20,18,12,.92);border:1px solid rgba(255,216,74,.7);color:#f4efe6;font:500 13px/1.3 system-ui;max-width:92vw}#mpAimMsg button{border:0;border-radius:999px;background:#ffd84a;color:#0a0d12;font:600 12px system-ui;padding:7px 12px}' }));
+  document.head.append(el('style', { text: '#mpAim{position:fixed;left:50%;top:42%;width:76px;height:76px;margin:-38px 0 0 -38px;z-index:12;touch-action:none;filter:drop-shadow(0 0 2px #000)}#mpAim svg{width:100%;height:100%;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}#mpAimMsg{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:12;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:999px;background:rgba(20,18,12,.92);border:1px solid rgba(255,216,74,.7);color:#f4efe6;font:500 13px/1.3 system-ui;max-width:92vw}#mpAimMsg button{border:0;border-radius:999px;background:#ffd84a;color:#0a0d12;font:600 12px system-ui;padding:7px 12px}' }));
   function startAim() {
     if (aim) return; closeAll(); exitLock();
     const a = el('div', { id: 'mpAim', 'aria-label': 'Drag to aim, double-tap to place a card' }); a.innerHTML = '<svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="24"/><path d="M38 6v20M38 50v20M6 38h20M50 38h20"/></svg>';
     const m = el('div', { id: 'mpAimMsg' }, el('span', { text: 'Drag the cross to aim · double-tap to place a card' }), el('button', { type: 'button', text: 'Cancel', onclick: () => endAim() }));
     document.body.append(a, m); aim = { a, m }; let drag = null, last = 0, moved = 0;
-    a.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); try { a.setPointerCapture(e.pointerId); } catch (x) {} const r = a.getBoundingClientRect(); drag = { dx: e.clientX - (r.left + 38), dy: e.clientY - (r.top + 38) }; moved = 0; a.style.cursor = 'grabbing'; });
+    a.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); try { a.setPointerCapture(e.pointerId); } catch (x) {} const r = a.getBoundingClientRect(); drag = { dx: e.clientX - (r.left + 38), dy: e.clientY - (r.top + 38) }; moved = 0; });
     a.addEventListener('pointermove', (e) => { if (!drag) return; const x = e.clientX - drag.dx, y = e.clientY - drag.dy; moved += 1; a.style.left = x + 'px'; a.style.top = y + 'px'; });
-    a.addEventListener('pointerup', (e) => { e.stopPropagation(); const wasTap = drag && moved < 4; drag = null; a.style.cursor = 'grab'; if (!wasTap) { last = 0; return; } const now = performance.now(); if (now - last < 420) { place(); } else last = now; });
+    a.addEventListener('pointerup', (e) => { e.stopPropagation(); const wasTap = drag && moved < 4; drag = null; if (!wasTap) { last = 0; return; } const now = performance.now(); if (now - last < 420) { place(); } else last = now; });
     a.addEventListener('pointercancel', () => { drag = null; });
-    a.addEventListener('dblclick', (e) => { e.preventDefault(); place(); });
   }
   function endAim() { if (!aim) return; aim.a.remove(); aim.m.remove(); aim = null; }
   function place() {
@@ -328,13 +330,48 @@
     else { p = ray.at(8, new THREE.Vector3()); p.y = Math.max(1.2, p.y); }
     endAim(); newCard(null, { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) }); closeAll(); exitLock(); renderCards(); dCards.classList.add('open'); setTimeout(() => { const t = $('[data-f="title"]', dCards); if (t) t.focus(); }, 300);
   }
-  window.addEventListener('keydown', (e) => { if (aim && e.key === 'Escape') endAim(); });
   // the sentence "add card" (typed, spoken, or from the suggestions) starts it instead of going to the AI
   const M = YX.mind, commit0 = M && M.commit; const ADD = /^\s*(please\s+)?(add|new|create|drop|place|put|make)\s+(me\s+)?(a\s+|an\s+|the\s+|one\s+)?(memory\s+)?card(\s+(here|there|anywhere|somewhere))?\s*[.!]?\s*$/i;
   if (M && commit0) M.commit = function (text) { if (ADD.test(String(text || ''))) { startAim(); return; } return commit0.apply(this, arguments); };
   const chips = document.getElementById('chips'), addChip = () => { if (!chips || chips.querySelector('.mpAddChip')) return; const b = el('button', { type: 'button', class: 'chip mpAddChip', text: 'Add card' }); b.addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.remove('mpHelp'); startAim(); }); const em = el('em', { text: 'cross to aim' }); b.append(' ', em); chips.insertBefore(b, chips.querySelector('.chip:not(.mpAddChip)')); };
   if (chips) { addChip(); new MutationObserver(addChip).observe(chips, { childList: true }); }
   YX.palace = { sync, cards: () => cards, save, startAim };
+
+  /* ================= inventory: what you have made. Tap one and you are there. ================= */
+  let known = null, lastSaid = { text: '', at: 0 }, lockUntil = 0;
+  const alive = (id) => { const o = W.objs.get(id); return o && !o.dead && o.type !== '__pending' ? o : null; };
+  const labelOf = (o) => { const d = YX.defOf(o); return (o.name || (YX.labelOf && YX.labelOf(d)) || (d && d.label) || o.type || 'thing'); };
+  function jumpTo(x, y, z, r) {
+    const P = W.player; let dx = P.x - x, dz = P.z - z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const d = Math.max(5, (r || 2) * 2.2 + 3), tx = x + dx * d, tz = z + dz * d;
+    P.fly = y > 3; YX.setPose({ x: tx, y: Math.max(1.7, y + 1.7), z: tz, yaw: Math.atan2(-(x - tx), -(z - tz)), pitch: 0 }); closeAll();
+  }
+  function jumpObj(e) { const id = (e.ids || []).find(alive), o = id && alive(id); if (!o) { setStatus('bad', 'That is gone from the world.'); return; } jumpTo(o.x, o.y, o.z, o.fr); }
+  function watchInventory() {
+    const ids = []; for (const o of W.objs.values()) if (!o.dead && o.type !== '__pending') ids.push(o.id);
+    if (!ids.length) return; if (known === null) { known = new Set(ids); return; }
+    const fresh = ids.filter((id) => !known.has(id)); for (const id of ids) known.add(id);
+    let changed = false;
+    if (fresh.length && !applying && performance.now() > lockUntil) {
+      const now = Date.now(), said = lastSaid.text && now - lastSaid.at < 90000 ? lastSaid.text : '', top = inv[0], first = alive(fresh[0]);
+      if (top && now - top.t < (said ? 20000 : 3000) && (top.said || '') === said) { top.ids = top.ids.concat(fresh); top.n = top.ids.length; top.t = now; }
+      else inv.unshift({ id: uid(), label: said || labelOf(first), type: labelOf(first), said, ids: fresh.slice(), n: fresh.length, t: now });
+      changed = true;
+    }
+    const before = inv.length; for (const e of inv) { const n = e.ids.filter(alive); if (n.length !== e.ids.length) { e.ids = n; e.n = n.length; changed = true; } } inv = inv.filter((e) => e.ids.length); if (inv.length !== before) changed = true;
+    if (inv.length > 200) { inv.length = 200; changed = true; }
+    if (changed) { try { localStorage.setItem(CK('inventory'), JSON.stringify(inv)); } catch (e) {} touch('inventory'); paintInv(); }
+  }
+  setInterval(watchInventory, 800);
+  for (const k of ['buildTown', 'clearWorld']) { const f = YX[k]; if (f) YX[k] = function () { lockUntil = performance.now() + 2500; const r = f.apply(this, arguments); setTimeout(() => { known = null; }, 100); return r; }; }
+  if (YX.mind) { const c1 = YX.mind.commit; YX.mind.commit = function (t) { if (!ADD.test(String(t || ''))) lastSaid = { text: String(t || '').trim().slice(0, 80), at: Date.now() }; return c1.apply(this, arguments); }; }
+  function paintInv() {
+    const box = $('#mpInv'); if (!box) return; box.textContent = '';
+    const row = (main, sub, onclick, x) => el('div', { class: 'ver', style: 'cursor:pointer' }, el('span', { style: 'flex:1;min-width:0', onclick }, el('b', { text: main }), sub ? el('div', { class: 'muted', text: sub }) : null), x || null);
+    const pinned = cards.cards.filter((c) => c.pin);
+    if (!inv.length && !pinned.length) { box.append(el('div', { class: 'muted', text: 'Things you build and cards you pin appear here. Tap one to jump to it.' })); return; }
+    for (const e of inv) box.append(row(e.label, e.type + (e.n > 1 ? ' × ' + e.n : ''), () => jumpObj(e), el('button', { type: 'button', text: '×', title: 'Remove from the list (it stays in the world)', onclick: () => { inv = inv.filter((x) => x !== e); try { localStorage.setItem(CK('inventory'), JSON.stringify(inv)); } catch (x) {} touch('inventory'); paintInv(); } })));
+    for (const c of pinned) box.append(row('📍 ' + (c.title || '(untitled)'), 'card' + (c.room ? ' · ' + c.room : ''), () => go(c)));
+  }
 
   /* ================= start ================= */
   loadSS(); ss._w = slug(cfg.world);
