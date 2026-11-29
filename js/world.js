@@ -836,6 +836,16 @@
   function updatePlayer(dt) {
     const P = W.player, I = YX.input;
     if (cine.active) { YX.updateCine(dt); }
+    else if (I.fl && I.walk) { // walking: the lever is forward (up) and reverse (down), the stick turns and looks up or down
+      const sx = clamp(+I.sx || 0, -1, 1), sy = clamp(+I.sy || 0, -1, 1), t2 = ((+I.thr || 0) - 0.5) * 2, mv = Math.abs(t2) < 0.08 ? 0 : t2;
+      P.yaw -= sx * 1.75 * dt; P.pitch = clamp(P.pitch + sy * 1.1 * dt, -1.35, 1.35);
+      const v = mv > 0 ? mv * 7 : mv * 3.5; P.spd = (P.spd || 0) + (v - (P.spd || 0)) * Math.min(1, dt * 6);
+      const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+      P.x = clamp(P.x + fx * P.spd * dt, -WORLD_R, WORLD_R); P.z = clamp(P.z + fz * P.spd * dt, -WORLD_R, WORLD_R); P.vx = fx * P.spd; P.vz = fz * P.spd;
+      P.y = lerp(P.y, 1.7, 1 - Math.exp(-4 * dt)); P.fly = P.y > 1.75; bobT += dt * Math.abs(P.spd) * 1.5;
+      if (YX.insideTick) YX.insideTick(dt);
+      camera.position.set(P.x, P.y + Math.sin(bobT) * 0.035 * Math.min(1, Math.abs(P.spd) / 4), P.z); camera.rotation.set(P.pitch, P.yaw, 0);
+    }
     else if (I.fl) { // flying the way Buzz does: the stick turns and tilts the nose, the lever sets the speed, the crosshair is where the nose points
       const GL = 0.07, sx = clamp(+I.sx || 0, -1, 1), sy = clamp(+I.sy || 0, -1, 1), thr = clamp(+I.thr || 0, 0, 1), hover = thr <= GL;
       P.yaw -= sx * 1.75 * dt;

@@ -60,7 +60,7 @@
   };
   const icons = el('div', { id: 'mpIcons' });
   const bCfg = el('button', { type: 'button', title: 'Config', 'aria-label': 'Config' }, ic(ICO.gear)), syncDot = el('i', { class: 'dot' });
-  icons.append(bCfg, syncDot); document.body.append(icons);
+  icons.append(bCfg, syncDot); // the gear lives in the menu (Config); this stays off the screen
   function exitLock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} }
   // while a drawer is open, nothing behind it takes keys
   const inDrawer = (e) => e.target && e.target.closest && e.target.closest('.mpd');
@@ -152,7 +152,7 @@
   }
   setInterval(() => { if (!document.hidden && ghOK() && !document.querySelector('.mpd.open input:focus,.mpd.open textarea:focus')) sync(); }, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
-  const o0 = YX.onChange; YX.onChange = function () { const r = o0 && o0.apply(this, arguments); touch('world'); return r; };
+  const o0 = YX.onChange; YX.onChange = function () { const r = o0 && o0.apply(this, arguments); try { if (slug(cfg.world)) localStorage.setItem(CK('world'), JSON.stringify(A.world.get())); } catch (e) {} touch('world'); return r; };
 
   /* ================= config drawer ================= */
   function drawer(id, title) { const d = el('aside', { class: 'mpd', id, role: 'dialog', 'aria-label': title }); d.append(el('header', {}, el('h2', { text: title }), el('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: () => closeAll(), text: '×' })), el('div', { class: 'body' })); d.addEventListener('click', (e) => e.stopPropagation()); d.addEventListener('pointerdown', (e) => e.stopPropagation()); document.body.append(d); return d; }
@@ -166,7 +166,7 @@
   function paintCfg(said) {
     const b = $('.body', dCfg); b.textContent = '';
     if (said) b.append(el('div', { class: 'st', text: 'Needs an AI key: “' + said + '”. Add one below and it runs right away.' }));
-    b.append(el('h3', { text: 'World' }), el('label', { text: 'World name (same name on any device = same world)' }), el('input', { id: 'mpWorld', value: cfg.world, placeholder: 'e.g. my-house', autocomplete: 'off' }),
+    b.append(el('h3', { text: 'World' }), el('div', { class: 'row' }, el('b', { text: cfg.world || '(none yet)' }), el('span', { style: 'flex:1' }), el('button', { type: 'button', text: 'Switch world…', onclick: () => { closeAll(); openStart(); } })),
       el('div', { class: 'st', id: 'mpSync', text: status.text || 'Saved on this device only.' }), el('div', { class: 'row' }, el('button', { class: 'pri', type: 'button', text: 'Save & sync now', onclick: saveCfg }), el('button', { type: 'button', text: 'Test GitHub', onclick: testGH })));
     b.append(el('button', { type: 'button', text: 'Card badge…', style: 'margin-top:8px', onclick: () => openBadge() }));
     b.append(el('h3', { text: 'Inventory' }), el('div', { class: 'muted', text: 'What you have built. Tap Jump to go there.' }), el('div', { id: 'mpInv' })); paintInv();
@@ -578,10 +578,54 @@
     for (const p of plc.items) { const c = cardOf(p.board, p.card); box.append(irow(c ? (c.title || '(untitled)') : 'card ' + p.card, boardName(p.board), () => jumpTo(p.x, p.y, p.z, 1), el('button', { type: 'button', text: 'Open', onclick: () => showCard(p.board, p.card) }))); }
   }
 
+  /* ================= worlds: pick one (or make one) when the app opens ================= */
+  const worldsLocal = () => { try { const l = JSON.parse(localStorage.getItem('mp.worlds') || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+  const rememberWorld = (n) => { try { const l = worldsLocal().filter((x) => slug(x) !== slug(n)); l.unshift(n); localStorage.setItem('mp.worlds', JSON.stringify(l.slice(0, 50))); } catch (e) {} };
+  async function listWorlds() {
+    const names = new Map(); for (const n of worldsLocal()) names.set(slug(n), n);
+    if (cfg.gh.owner && cfg.gh.repo) { try { const r = await fetch(ghURL('palace') + '?ref=' + encodeURIComponent(cfg.gh.branch || 'main') + '&_=' + Date.now(), { headers: ghHdr(), cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (Array.isArray(j)) for (const x of j) if (x.type === 'dir' && !names.has(x.name)) names.set(x.name, x.name); } } catch (e) { /* offline: the ones on this device */ } }
+    return [...names.values()];
+  }
+  async function enterWorld(name) {
+    name = String(name || '').trim(); const nw = slug(name); if (!nw) return; const old = slug(cfg.world);
+    if (old === nw) { setStatus(status.kind, status.text); return; }
+    if (old) { try { if (ghOK()) await sync(); } catch (e) {} try { localStorage.setItem(CK('world'), JSON.stringify(A.world.get())); } catch (e) {} } // the world we leave is kept, here and in the repo
+    cfg.world = name; MP.save(); rememberWorld(name); loadSS(); ss._w = nw;
+    plc = normPlc(ld('placements', null)); inv = ld('inventory', []); if (!Array.isArray(inv)) inv = [];
+    const mine = ld('world', null); applying = true;
+    try { if (mine && Array.isArray(mine.objs) && mine.objs.length) YX.restore(mine, { instant: true, player: false }); else { YX.clearWorld(); YX.buildTown(); } } finally { applying = false; }
+    known = null; primeSS(); saveSS(); syncMarkers(true);
+    if (ghOK()) await sync(); loadPlaced(); paintLib(); paintInv();
+  }
+  function openStart() {
+    const old = document.getElementById('mpStart'); if (old) old.remove();
+    const wrap = el('div', { id: 'mpStart' }), card = el('div', { class: 'sc' }); wrap.append(card); document.body.append(wrap);
+    for (const ev of ['click', 'pointerdown']) wrap.addEventListener(ev, (e) => e.stopPropagation());
+    const close = () => wrap.remove();
+    async function paint() {
+      card.textContent = ''; card.append(el('h1', { text: 'Memory Palace' }));
+      if (cfg.world) card.append(el('button', { class: 'big', type: 'button', text: 'Continue · ' + cfg.world, onclick: close }));
+      const list = el('div', { class: 'wl' }), nameIn = el('input', { placeholder: 'New world name', autocomplete: 'off', autocapitalize: 'none', enterkeyhint: 'go' });
+      const make = async () => { const n = nameIn.value.trim(); if (!n) return; list.textContent = 'Opening…'; close(); await enterWorld(n); };
+      card.append(el('h3', { text: 'Worlds' }), list, el('h3', { text: 'New world' }), el('div', { class: 'row' }, nameIn, el('button', { class: 'pri', type: 'button', text: 'Create', onclick: make })));
+      nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') make(); });
+      if (!ghOK() && !(cfg.gh.owner && cfg.gh.repo)) {
+        const o = el('input', { value: cfg.gh.owner, placeholder: 'GitHub owner' }), r = el('input', { value: cfg.gh.repo, placeholder: 'repo' }), t = el('input', { type: 'password', value: cfg.gh.token, placeholder: 'token (Contents: read & write)', autocomplete: 'off' });
+        card.append(el('details', {}, el('summary', { text: 'Keep worlds in GitHub (optional)' }), el('div', { class: 'muted', text: 'Without this, worlds stay on this device.' }), o, r, t, el('button', { type: 'button', text: 'Save', onclick: () => { cfg.gh.owner = o.value.trim(); cfg.gh.repo = r.value.trim(); cfg.gh.token = t.value.trim(); MP.save(); paint(); } })));
+      }
+      const names = await listWorlds();
+      list.textContent = ''; if (!names.length) list.append(el('div', { class: 'muted', text: 'No worlds yet. Make one below.' }));
+      for (const n of names) list.append(el('button', { type: 'button', class: 'wrow' + (slug(n) === slug(cfg.world) ? ' cur' : ''), text: n, onclick: async () => { close(); await enterWorld(n); } }));
+    }
+    paint();
+  }
+  MP.openStart = openStart;
+  document.head.append(el('style', { text: '#mpStart{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(6,8,12,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}#mpStart .sc{width:min(420px,100%);background:#f6f7f9;color:#0a0d12;border-radius:16px;padding:22px 20px;font:400 15px/1.45 system-ui,sans-serif;color-scheme:light;box-shadow:0 18px 60px rgba(0,0,0,.4)}#mpStart h1{margin:0 0 14px;font:700 20px/1.2 system-ui;letter-spacing:.14em;text-transform:uppercase}#mpStart h3{margin:16px 0 6px;font:600 12px/1 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#4a505a}#mpStart button,#mpStart input,#mpStart summary{font:inherit}#mpStart input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cfd3d9;border-radius:10px;background:#fff;color:#0a0d12;margin:4px 0}#mpStart button{padding:11px 14px;border-radius:10px;border:1px solid #0a0d12;background:#fff;color:#0a0d12}#mpStart .big{width:100%;background:#ffd84a;font-weight:700;padding:14px}#mpStart .pri{background:#ffd84a}#mpStart .row{display:flex;gap:8px;align-items:center}#mpStart .wl{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto}#mpStart .wrow{text-align:left;width:100%}#mpStart .wrow.cur{border-width:2px}#mpStart .muted{color:#5b6270;font-size:13px}#mpStart details{margin-top:14px}' }));
+
   /* ================= start ================= */
   loadSS(); ss._w = slug(cfg.world);
   setStatus('', ghOK() ? 'Waiting to sync…' : 'Saved on this device only. Open Config to name this world and connect GitHub.');
-  const boot = () => { if (!(W.objs && W.objs.size)) return setTimeout(boot, 400); if (ghOK()) { primeSS(); saveSS(); sync(); } syncMarkers(); loadPlaced(); };
+  const boot = () => { if (!(W.objs && W.objs.size)) return setTimeout(boot, 400); if (ghOK()) { primeSS(); saveSS(); sync(); } syncMarkers(); loadPlaced(); openStart(); };
   if (document.readyState === 'complete') setTimeout(boot, 600); else window.addEventListener('load', () => setTimeout(boot, 600));
   MP.onChange(() => { syncMarkers(); });
   YX.palace = { markers: () => markers.size, flush: flushBoard, status: () => status, sync, placements: () => plc, boards: () => boards, showCard, showBoard };

@@ -13,7 +13,7 @@
   const seen = { local: false, ai: false, talk: false, clip: false, moved: 0 }; let origin = null;
   { const prev = YX.hooks.log; YX.hooks.log = function (e) { try { if (e && e.status === 'ok') { if (e.tier === 'local') seen.local = true; else if (e.tier === 'talk') seen.talk = true; else if (e.tier === 'quick' || e.tier === 'default' || e.tier === 'complex' || e.tier === 'invent' || e.tier === 'plan') seen.ai = true; } } catch (x) {} if (prev) return prev.apply(this, arguments); }; }
   const voice = () => { const d = $('capVoice'); return !!d && /\bon\b/.test(d.className); };
-  const how = () => (voice() ? T('按住空格说：', 'Hold Space and say: ') : T('按 / 输入：', 'Press / and type: '));
+  const how = () => (voice() ? T('点麦克风说：', 'Tap the mic and say: ') : T('按 / 输入：', 'Press / and type: '));
   const STEPS = [
     { id: 'move', t: ['四处走走', 'Look around'], d: () => T('点一下画面用鼠标环顾，W A S D 走动，E / Q 升降。', 'Click the view to look with the mouse. W A S D to walk, E / Q to fly up and down.'), ok: () => seen.moved > 8 },
     { id: 'local', t: ['对着东西说一句', 'Say it to something'], d: () => T('“这个”就是准星对着的东西。看着一栋房子，', '“This” is whatever the crosshair is on. Look at a house. ') + how(), say: ['把这栋房子加高', 'make this house taller'], ok: () => seen.local },

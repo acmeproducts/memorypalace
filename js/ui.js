@@ -73,7 +73,7 @@
       $('stat').textContent = W.objs.size + T(' 物体 · ', ' objects · ') + YX.stats.fps + ' fps' + (aiState === 'on' || aiState === 'ready' ? '' : aiState === 'wait' ? T(' · 等待授权', ' · waiting for permission') : aiState === 'check' ? '' : aiState === 'later' ? T(' · 预览，未接 AI', ' · preview, no AI') : T(' · AI 未连接', ' · AI not connected'));
       const en = YX.envNow(); $('timeText').textContent = YX.clock(en.time) + ' ' + YX.wxName(W.env.weather);
       if ($('popTime').classList.contains('on') && document.activeElement !== $('timeRange')) { $('timeRange').value = en.time; $('timeVal').textContent = YX.clock(en.time); }
-      sugg = M.suggest(); if (document.activeElement !== cmd) cmd.placeholder = (dict ? T('按住空格说话，或打字：', 'Hold Space to talk, or type: ') : T('打字：', 'Type: ')) + sugg;
+      sugg = M.suggest(); if (document.activeElement !== cmd) cmd.placeholder = (dict ? T('说或打字：', 'Say or type: ') : T('打字：', 'Type: ')) + sugg;
       if ($('outliner').classList.contains('on')) paintOutliner();
       $('sRec').setAttribute('aria-pressed', YX.recording() ? 'true' : 'false');
     }
@@ -280,14 +280,13 @@
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) { if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ') { e.preventDefault(); undo(); } return; }
-    if (!started) { if (e.key === 'Enter' || e.code === 'Space') { e.preventDefault(); go(); } return; }
+    if (!started) { if (e.key === 'Enter') { e.preventDefault(); go(); } return; }
     if (document.body.classList.contains('cmp-on')) return; // the compare view has its own keys
     if (YX.filmLive && YX.filmLive() && (e.code === 'Escape' || e.code === 'KeyR' || e.code === 'Enter')) { e.preventDefault(); YX.filmStop(); return; }
     if (YX.playing) { if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); YX.stopPlay(); } return; }
     if (moveKey(e.code, 1)) { e.preventDefault(); if (YX.cine.active && e.code !== 'ShiftLeft' && e.code !== 'ShiftRight') YX.cineStop(); return; }
-    if (e.repeat) { if (e.code === 'Space' || e.code === 'Tab') e.preventDefault(); return; }
+    if (e.repeat) { if (e.code === 'Tab') e.preventDefault(); return; }
     switch (e.code) {
-      case 'Space': e.preventDefault(); talkStart(); break;
       case 'KeyV': liveToggle(); break;
       case 'Slash': case 'Enter': case 'NumpadEnter': e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); cmd.focus(); break;
       case 'Tab': e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); cmd.value = sugg; cmd.focus(); break;
@@ -308,7 +307,7 @@
       default: if (filmOpen() && /^Digit[1-9]$/.test(e.code)) { const i = +e.code.slice(5) - 1; if (W.shots[i]) { YX.goShot(i); hooks.live(T('机位 ', 'Shot ') + (i + 1) + ' · ' + W.shots[i].name); } }
     }
   });
-  window.addEventListener('keyup', (e) => { if (moveKey(e.code, 0)) return; if (e.code === 'Space') talkEnd(); });
+  window.addEventListener('keyup', (e) => { if (moveKey(e.code, 0)) return; });
   window.addEventListener('blur', () => { clearInput(); if (!vOpening) talkEnd(); else vHeld = false; });
   cmd.addEventListener('focus', () => { clearInput(); cmd.placeholder = sugg + T('　（Tab 填入）', '  (Tab to fill in)'); });
 
@@ -338,8 +337,8 @@
     cmpA1: ['3D 预演', '3D previz'], cmpA2: ['把录好的片子拖到这里，或点击选择。', 'Drop the clip you recorded here, or click to choose it.'], cmpAT: ['3D 预演 · Memory Palace', '3D previz · Memory Palace'], cmpB1: ['真实画面', 'Real footage'], cmpB2: ['把视频模型转好的实拍视频拖到这里，或点击选择。', 'Drop the footage a video model made from your clip here, or click to choose it.'], cmpBT: ['视频模型 · 在页面外生成', 'Video model · made outside this page'],
     sSave: ['＋ 把现在的画面存为机位', '＋ Save this view as a shot'], sRec: ['● 手持 R', '● Handheld R'], sPlay: ['▶ 连放', '▶ Play all'], aLens: ['焦段', 'Lens'], lensFree: ['自由', 'Free'], sBox: ['2.39 画幅', '2.39 frame'], sShot: ['截帧 K', 'Grab frame K'], sVid: ['● 连拍', '● Film all'],
     aPad: ['移动', 'Move'], aFwd: ['前进', 'Forward'], aTl: ['左转', 'Turn left'], aBack: ['后退', 'Back'], aTr: ['右转', 'Turn right'], aChips: ['试试这些', 'Try these'],
-    aMic: ['按住说话', 'Hold to talk'], tMic: ['按住空格说话', 'Hold Space to talk'], aCmd: ['指令', 'Command'], tLive: ['常开聆听：每说完一句就执行', 'Always listening: each sentence runs when you finish it'],
-    hint: ['<span><kbd>空格</kbd> 按住说话</span><span><kbd>/</kbd> 打字</span><span><kbd>W A S D</kbd> 走动</span><span><kbd>E</kbd> <kbd>Q</kbd> 升降</span><span><kbd>G</kbd> 抓起眼前的物体</span><span><kbd>点击</kbd> 人物来对话</span><span><kbd>Tab</kbd> 用建议</span>', '<span><kbd>Space</kbd> hold to talk</span><span><kbd>/</kbd> type</span><span><kbd>W A S D</kbd> walk</span><span><kbd>E</kbd> <kbd>Q</kbd> up / down</span><span><kbd>G</kbd> grab what you are looking at</span><span><kbd>Click</kbd> a person to talk</span><span><kbd>Tab</kbd> use the suggestion</span>'],
+    aMic: ['按住说话', 'Hold to talk'], tMic: ['麦克风', 'Microphone'], aCmd: ['指令', 'Command'], tLive: ['常开聆听：每说完一句就执行', 'Always listening: each sentence runs when you finish it'],
+    hint: ['', ''],
     lTime: ['一天中的时间', 'Time of day'], aWx: ['天气', 'Weather'], wxClear: ['晴', 'Clear'], wxCloudy: ['多云', 'Cloudy'], wxRain: ['雨', 'Rain'], wxSnow: ['雪', 'Snow'], wxFog: ['雾', 'Fog'], wxStorm: ['暴雨', 'Storm'],
     aLook: ['影调', 'Look'], lkNone: ['原色', 'Natural'], lkWarm: ['暖', 'Warm'], lkCool: ['冷', 'Cool'], lkNoir: ['黑白', 'B&amp;W'], lkVivid: ['鲜艳', 'Vivid'], lkFaded: ['胶片', 'Film'],
     aLight: ['光线', 'Light'], ltSoft: ['柔光', 'Soft'], ltNormal: ['自然光', 'Natural'], ltHard: ['硬光', 'Hard'], flow: ['时间流动', 'Time flows'],
@@ -348,13 +347,12 @@
     snd: ['音效', 'Sound'], gfx: ['高画质', 'High quality'], chipT: ['示例指令', 'Example commands'], phys: ['真实物理', 'Realistic physics'],
     lCode: ['世界码（复制出去保存或分享，粘贴进来导入）', 'World code (copy it out to keep or share; paste one in to import)'], pCode: ['点“复制世界码”，或把别人的世界码粘贴到这里再点“导入”', 'Press “Copy world code”, or paste someone else’s code here and press “Import”'],
     copy: ['复制世界码', 'Copy world code'], imp: ['导入', 'Import'], saveF: ['存为文件', 'Save as file'], reset: ['重置为初始小镇', 'Reset to the starter town'], clear: ['清空世界', 'Clear the world'], keysT: ['按键', 'Keys'],
-    keys: ['<dt><kbd>空格</kbd> 按住</dt><dd>说话，松开就执行</dd><dt><kbd>V</kbd></dt><dd>Live：一直听，说完一句执行一句</dd><dt><kbd>/</kbd> 或 <kbd>Enter</kbd></dt><dd>打字输入；<kbd>Tab</kbd> 填入建议</dd><dt><kbd>W A S D</kbd></dt><dd>走动，<kbd>Shift</kbd> 加速；点画面后鼠标环顾，<kbd>Esc</kbd> 释放</dd><dt><kbd>E</kbd> <kbd>Q</kbd></dt><dd>升起 / 下降（自动进入飞行），<kbd>F</kbd> 落地</dd><dt><kbd>G</kbd></dt><dd>抓起准星里的物体跟着你走；滚轮旋转，<kbd>Shift</kbd>+滚轮缩放，<kbd>Alt</kbd>+滚轮远近；再按放下</dd><dt><kbd>Z</kbd></dt><dd>撤销</dd><dt><kbd>C</kbd></dt><dd>打开或关上拍摄面板。面板开着时才生效：<kbd>1</kbd>–<kbd>9</kbd> 切到第 N 个镜头，<kbd>R</kbd> 手持镜头，<kbd>P</kbd> 按顺序预演，<kbd>L</kbd> 换焦段，<kbd>K</kbd> 截一帧</dd><dt><kbd>M</kbd></dt><dd>鸟瞰</dd><dt><kbd>B</kbd> <kbd>X</kbd></dt><dd>白模 / 隐藏界面</dd>',
-      '<dt><kbd>Space</kbd> hold</dt><dd>Talk; release to run it</dd><dt><kbd>V</kbd></dt><dd>Live: keeps listening and runs each sentence as you finish it</dd><dt><kbd>/</kbd> or <kbd>Enter</kbd></dt><dd>Type a command; <kbd>Tab</kbd> fills in the suggestion</dd><dt><kbd>W A S D</kbd></dt><dd>Walk, <kbd>Shift</kbd> to run; click the view to look around with the mouse, <kbd>Esc</kbd> to release</dd><dt><kbd>E</kbd> <kbd>Q</kbd></dt><dd>Rise / descend (starts flying), <kbd>F</kbd> to land</dd><dt><kbd>G</kbd></dt><dd>Grab the object under the crosshair and carry it; the wheel turns it, <kbd>Shift</kbd>+wheel resizes, <kbd>Alt</kbd>+wheel changes the distance; press again to drop</dd><dt><kbd>Z</kbd></dt><dd>Undo</dd><dt><kbd>C</kbd></dt><dd>Open or close the Film panel. These work only while it is open: <kbd>1</kbd>–<kbd>9</kbd> jump to a shot, <kbd>R</kbd> handheld take, <kbd>P</kbd> play the shots in order, <kbd>L</kbd> change lens, <kbd>K</kbd> grab a frame</dd><dt><kbd>M</kbd></dt><dd>Bird’s-eye view</dd><dt><kbd>B</kbd> <kbd>X</kbd></dt><dd>Clay mode / hide the interface</dd>'],
+    keys: ['', ''],
     examples: ['说法举例：把这个房子变高一点 · 在屋顶上加一只鸟 · 马路对面放一个咖啡馆 · 路两边种一排樱花树 · 来一群人在喷泉边聊天 · 让他们聊天、笑 · 让这个小孩跳两下 · 让他走到长椅那里 · 把巴士挪到眼前的马路上 · 把它变成双层巴士 · 光从左边打过来 · 85 毫米 · 环绕这个房子一圈 · 保存机位 · 和这个人说话 · 让这个小孩玩滑梯 · 加一个风车 · 加一片郁金香田 · 加三只鸭子 · 加一个水果摊 · 造一艘海盗船 · 造一个海边渔村',
       'Things to say: make this house a bit taller · put a bird on the roof · put a café across the street · plant a row of cherry trees along the road · a crowd of people in front of the café · have them chat and laugh · make the kid jump · have him walk to the bench · move the bus onto the road in front of me · turn this bus into a double decker bus · light from the left · 85mm · orbit this house · save shot · talk to this person · let the kid play on the slide · add a windmill · add a tulip field · add three ducks · add a fruit stall · build a pirate ship · build a seaside fishing village'],
-    tagline: ['开口，世界就跟着变。', 'Say it, and the world changes.'], kSpace: ['空格', 'Space'],
+    tagline: ['开口，世界就跟着变。', 'Say it, and the world changes.'], kSpace: ['', ''],
     t1: ['按住说话', 'Hold to talk'], t1s: ['松开就执行', 'Let go and it happens'], t2: ['看着它', 'Look at something'], t2s: ['“这个”就是准星对着的东西', '“This” is whatever you aim at'], t3: ['四处走走', 'Walk around'], t3s: ['点一下画面，用鼠标环顾', 'Click the view to look with the mouse'], t4: ['升起、降下', 'Fly up and down'], t4s: ['从空中看你的世界', 'See your world from above'], tryL: ['试着说', 'Try saying'],
-    start: ['开始', 'Start'], startOr: ['或者按住 <kbd>空格</kbd> 直接开口', 'or hold <kbd>Space</kbd> and start talking'], sClear: ['清空', 'Clear'], fShotsS: ['给相机的计划，还不是视频。点 ● 把它录成一段片子。', 'Plans for the camera, not video yet. ● records one as a clip.'], fClipsS: ['录好的视频。点开一段来看。实拍在页面外生成，再拖进来对比。', 'Recorded video. Click one to watch it. Real footage is made outside this page, then dropped in to compare.'],
+    start: ['开始', 'Start'], startOr: ['', ''], sClear: ['清空', 'Clear'], fShotsS: ['给相机的计划，还不是视频。点 ● 把它录成一段片子。', 'Plans for the camera, not video yet. ● records one as a clip.'], fClipsS: ['录好的视频。点开一段来看。实拍在页面外生成，再拖进来对比。', 'Recorded video. Click one to watch it. Real footage is made outside this page, then dropped in to compare.'],
   };
   for (const k in H.strings) if (TXT[k] && Array.isArray(H.strings[k])) TXT[k] = H.strings[k]; // wording that differs in this home
   { const bar = $('bar'), set = () => document.documentElement.style.setProperty('--bar-h', (bar.offsetHeight + 14) + 'px'); set(); if (window.ResizeObserver) new ResizeObserver(set).observe(bar); window.addEventListener('resize', set); } // what sits above the command bar (the Film panel, the log) follows its real height
@@ -362,7 +360,7 @@
     const k = YX.lang === 'zh' ? 0 : 1; document.documentElement.lang = k ? 'en' : 'zh-CN';
     for (const el of document.querySelectorAll('[data-i]')) { const t = TXT[el.dataset.i]; if (t) el.innerHTML = t[k]; }
     for (const el of document.querySelectorAll('[data-ia]')) for (const pair of el.dataset.ia.split(';')) { const a = pair.split(':'), t = TXT[a[1]]; if (t) el.setAttribute(a[0], t[k].replace(/&amp;/g, '&')); }
-    buildChips(); if (!started) titleLine(true); for (const b of $('tLang').children) if (b.dataset.tui) b.setAttribute('aria-pressed', String(b.dataset.tui === S.ui)); setAI(aiState); setVoice(voiceState); sugg = M.suggest(); cmd.placeholder = (dict ? T('按住空格说话，或打字：', 'Hold Space to talk, or type: ') : T('打字：', 'Type: ')) + sugg;
+    buildChips(); if (!started) titleLine(true); for (const b of $('tLang').children) if (b.dataset.tui) b.setAttribute('aria-pressed', String(b.dataset.tui === S.ui)); setAI(aiState); setVoice(voiceState); sugg = M.suggest(); cmd.placeholder = (dict ? T('说或打字：', 'Say or type: ') : T('打字：', 'Type: ')) + sugg;
     paintAll(); if ($('outliner').classList.contains('on')) paintOutliner(); frameN = 31;
   }
 

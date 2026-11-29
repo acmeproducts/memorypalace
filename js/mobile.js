@@ -9,6 +9,10 @@
 
   document.head.append(el('style', {}, `
 kbd,#bHelp,#popHelp,#bar .hint{display:none!important}
+#intro{display:none!important}
+#top{left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top))}
+#mpLev{right:calc(14px + env(safe-area-inset-right))}
+#mpLev .mid{display:none}body.mpWalk #mpLev .mid{display:block}
 /* opening: the name, one button */
 #intro .tband.top>*,#intro .try,#intro .how3,#intro .caps,#intro .cta .or{display:none!important}
 #intro .tband{min-height:0!important;background:transparent!important;padding:0}
@@ -61,6 +65,8 @@ body.title #mpLev,body.title #mpHint,body.cinema #mpLev{display:none}
   if (top && tools) {
     const m = el('button', { id: 'mpMenu', type: 'button', 'aria-label': 'Menu' }, '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>');
     top.insertBefore(m, tools);
+    const item = (label, fn) => { const b = el('button', { class: 'tbtn glass', type: 'button' }, label); b.onclick = (e) => { e.stopPropagation(); document.body.classList.remove('mpMenuOpen'); fn(); }; return b; };
+    tools.prepend(item('Worlds', () => window.MP && MP.openStart && MP.openStart()), item('Config', () => window.MP && MP.openDrawer && MP.openDrawer()));
     m.onclick = (e) => { e.stopPropagation(); document.body.classList.toggle('mpMenuOpen'); };
     tools.addEventListener('click', () => document.body.classList.remove('mpMenuOpen'));
     document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#mpMenu,#top .tools')) document.body.classList.remove('mpMenuOpen'); }, true);
@@ -83,7 +89,7 @@ body.title #mpLev,body.title #mpHint,body.cinema #mpLev{display:none}
     setPH(); Object.defineProperty(cmd, 'placeholder', { get: () => PH, set: () => {} }); // the page keeps rewriting this with key hints; here it stays plain
     send.addEventListener('pointerdown', (e) => e.preventDefault());
     send.onclick = () => { cmd.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); };
-    const chips = $('chips'); chips.prepend(el('div', { id: 'mpHow' }, 'Raise the lever on the right to move. Drag anywhere to steer: left/right turns, pull back climbs, push forward dives. The cross is where you are pointing: double-tap it to put a card there. Tap a person to talk. Aim at something and say “make this taller”. Tap <b>mic</b> to talk, or type. Try one of these:'));
+    const chips = $('chips'); chips.prepend(el('div', { id: 'mpHow' }, 'Raise the lever on the right to move. Drag anywhere to steer: left/right turns, pull back climbs, push forward dives. Double-tap the speed strip to walk (up is forward, down is reverse) and again to fly. The cross is where you are pointing: double-tap it to put a card there. Tap a person to talk. Aim at something and say “make this taller”. Tap <b>mic</b> to talk, or type. Try one of these:'));
     help.onclick = (e) => { e.stopPropagation(); document.body.classList.toggle('mpHelp'); };
     chips.addEventListener('click', (e) => { if (e.target.closest('.chip')) document.body.classList.remove('mpHelp'); });
     document.addEventListener('pointerdown', (e) => { if (document.body.classList.contains('mpHelp') && !e.target.closest('#bar')) document.body.classList.remove('mpHelp'); }, true);
@@ -117,13 +123,20 @@ body.title #mpLev,body.title #mpHint,body.cinema #mpLev{display:none}
   window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true);
   {
     const lev = el('div', { id: 'mpLev', 'aria-label': 'Speed' }, '<b class="fill"></b><b class="knob"></b><span>SPEED</span>'); document.body.append(lev);
-    let lid = null; const knob = lev.querySelector('.knob'), fill = lev.querySelector('.fill');
-    const draw = () => { const h = lev.clientHeight || 150, y = 12 + (1 - I.thr) * (h - 24); knob.style.top = y + 'px'; fill.style.height = Math.max(0, h - 7 - y) + 'px'; };
-    const from = (e) => { const r = lev.getBoundingClientRect(); let t = 1 - (e.clientY - r.top - 12) / (r.height - 24); t = Math.max(0, Math.min(1, t)); if (t < 0.1) t = 0; I.thr = t; draw(); };
-    lev.addEventListener('pointerdown', (e) => { e.stopPropagation(); lid = e.pointerId; try { lev.setPointerCapture(e.pointerId); } catch (x) {} from(e); });
-    lev.addEventListener('pointermove', (e) => { if (e.pointerId === lid) from(e); });
+    let lid = null, lastDown = 0, still = false; const knob = lev.querySelector('.knob'), fill = lev.querySelector('.fill'), lab = lev.querySelector('span');
+    const draw = () => { const h = lev.clientHeight || 150, y = 12 + (1 - I.thr) * (h - 24); knob.style.top = y + 'px'; fill.style.height = I.walk ? '0' : Math.max(0, h - 7 - y) + 'px'; lab.textContent = I.walk ? 'WALK' : 'SPEED'; document.body.classList.toggle('mpWalk', !!I.walk); };
+    const from = (e) => { const r = lev.getBoundingClientRect(); let t = 1 - (e.clientY - r.top - 12) / (r.height - 24); t = Math.max(0, Math.min(1, t)); if (I.walk) { if (Math.abs(t - 0.5) < 0.06) t = 0.5; } else if (t < 0.1) t = 0; I.thr = t; draw(); };
+    const toggleWalk = () => { I.walk = I.walk ? 0 : 1; I.thr = I.walk ? 0.5 : 0; I.sx = I.sy = 0; draw(); try { if (YX.ui && YX.ui.toast) YX.ui.toast(I.walk ? 'Walking: lever up is forward, down is reverse. Double-tap it to fly.' : 'Flying'); } catch (x) {} };
+    lev.addEventListener('pointerdown', (e) => { e.stopPropagation(); lid = e.pointerId; try { lev.setPointerCapture(e.pointerId); } catch (x) {} if (e.timeStamp - lastDown < 400) { lastDown = 0; still = true; toggleWalk(); return; } lastDown = e.timeStamp; still = false; from(e); }); // two taps on the strip switch between flying and walking
+    lev.addEventListener('pointermove', (e) => { if (e.pointerId === lid && !still) from(e); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) lev.addEventListener(ev, (e) => { if (e.pointerId === lid) lid = null; });
     draw(); window.addEventListener('resize', draw);
   }
   const hp = setInterval(() => { if (started()) { clearInterval(hp); setTimeout(() => { hint.style.opacity = 0; }, 9000); } }, 500);
+  /* ---- no title card: straight into the world, full screen as soon as there is a tap ---- */
+  const goFullscreen = () => { try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (e) { /* not allowed here */ } };
+  document.addEventListener('click', function fs() { goFullscreen(); if (document.fullscreenElement) document.removeEventListener('click', fs, true); }, true);
+  window.MP = window.MP || {}; MP.fullscreen = goFullscreen;
+  const startNow = () => { if (started()) return; try { if (YX.ui && YX.ui.skipTitle) YX.ui.skipTitle(); } catch (e) {} const g = $('go'); if (g) g.click(); if (!started()) setTimeout(startNow, 150); };
+  setTimeout(startNow, 0);
 })();
