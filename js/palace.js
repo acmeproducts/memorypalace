@@ -501,7 +501,7 @@
     for (const [id, p] of want) {
       const c = cardOf(p.board, p.card), ttl = c ? (c.title || '(untitled)') : '…'; let m = markers.get(id);
       if (m && m.sig !== ttl) { sc.remove(m.g); markers.delete(id); m = null; }
-      if (!m) { const g = new THREE.Group(), bd = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex(), transparent: true, depthWrite: false })), lb = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(ttl), transparent: true, depthWrite: false })); bd.scale.set(0.3, 0.3, 1); bd.userData.mpPlace = id; lb.scale.set(1.2, 0.3, 1); lb.position.y = 0.3; lb.visible = false; g.add(bd, lb); sc.add(g); m = { g, bd, lb, sig: ttl }; markers.set(id, m); }
+      if (!m) { const g = new THREE.Group(), bd = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex(), transparent: true, depthWrite: false, sizeAttenuation: false })), lb = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(ttl), transparent: true, depthWrite: false, sizeAttenuation: false })); bd.scale.set(0.034, 0.034, 1); lb.scale.set(0.17, 0.0425, 1); lb.position.y = 0.45; /* the badge stays the same small size on screen however far away it is, so a card placed across the town is still there to see */ lb.visible = false; g.add(bd, lb); sc.add(g); m = { g, bd, lb, sig: ttl }; markers.set(id, m); }
       m.g.position.set(p.x, p.y, p.z); m.p = p;
     }
   }
@@ -509,7 +509,7 @@
   const f0 = YX.onFrame;
   YX.onFrame = function (dt) {
     if (f0) f0.apply(this, arguments); if (!markers.size) return; const P = W.player;
-    for (const m of markers.values()) { const d = Math.hypot(m.p.x - P.x, m.p.z - P.z); m.lb.visible = d < 7; }
+    for (const m of markers.values()) { const d = Math.hypot(m.p.x - P.x, m.p.z - P.z); m.lb.visible = d < 14; }
   };
   function pick(px, py) { // what is under a screen point: the nearest surface, or a badge
     const cv = YX.three.renderer.domElement, r = cv.getBoundingClientRect(), v = new THREE.Vector2((px - r.left) / r.width * 2 - 1, -((py - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, YX.three.camera);
@@ -518,7 +518,10 @@
     return { hit: hits[0] || null, ray: rc.ray };
   }
   const cvs = document.getElementById('stage');
-  if (cvs) cvs.addEventListener('click', (e) => { if (document.querySelector('.mpd.open')) return; const { hit } = pick(e.clientX, e.clientY); if (hit && hit.object.userData && hit.object.userData.mpPlace) { const p = plc.items.find((x) => x.id === hit.object.userData.mpPlace); if (p) showCard(p.board, p.card); } });
+  if (cvs) cvs.addEventListener('click', (e) => { // a tap on a badge (found on the screen, not by ray, since the badge is the same size at any distance) opens its card
+    if (document.querySelector('.mpd.open') || document.getElementById('mpSheet') || !markers.size) return; const cam = YX.three.camera, r = cvs.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = 34;
+    for (const m of markers.values()) { v.copy(m.g.position).project(cam); if (v.z > 1 || v.z < -1) continue; const dx = (v.x + 1) / 2 * r.width + r.left - e.clientX, dy = (1 - v.y) / 2 * r.height + r.top - e.clientY, d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = m.p; } }
+    if (best) showCard(best.board, best.card); });
 
   /* ================= the crosshair: double-tap it to put a card where it points ================= */
   document.addEventListener('mp-crosshair', () => {
@@ -528,7 +531,7 @@
     else p = ray.at(10, new THREE.Vector3()); // open sky: a spot in the air in front of you
     const pt = { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) };
     openSheet({ title: 'Put a card here', pickLabel: 'Place', empty: 'Every card is already in this world. Make a new one.', filter: (c, b) => !placedKeys().has(pkey(b, c.id)),
-      onPick: (b, c) => { addPlacement(b, c.id, pt); setStatus('ok', 'Placed “' + (c.title || 'card') + '”'); },
+      onPick: (b, c) => { addPlacement(b, c.id, pt); setStatus('ok', 'Placed “' + (c.title || 'card') + '”'); try { if (YX.ui && YX.ui.toast) YX.ui.toast('Placed “' + (c.title || 'card') + '” where the cross points'); } catch (e) {} },
       onNew: async (slug) => { try { await loadBoard(slug); } catch (e) { setStatus('bad', 'Could not open that board: ' + (e.message || e)); return; } setCur(slug); const c = newCardIn(slug); if (!c) return; addPlacement(slug, c.id, pt); view = { mode: 'card', board: slug, id: c.id }; closeAll(); exitLock(); dCards.classList.add('open'); renderCard(); setTimeout(() => { const t = $('[data-f="title"]', dCards); if (t) t.focus(); }, 300); } });
   });
 
@@ -581,5 +584,5 @@
   const boot = () => { if (!(W.objs && W.objs.size)) return setTimeout(boot, 400); if (ghOK()) { primeSS(); saveSS(); sync(); } syncMarkers(); loadPlaced(); };
   if (document.readyState === 'complete') setTimeout(boot, 600); else window.addEventListener('load', () => setTimeout(boot, 600));
   MP.onChange(() => { syncMarkers(); });
-  YX.palace = { flush: flushBoard, status: () => status, sync, placements: () => plc, boards: () => boards, showCard, showBoard };
+  YX.palace = { markers: () => markers.size, flush: flushBoard, status: () => status, sync, placements: () => plc, boards: () => boards, showCard, showBoard };
 })();
