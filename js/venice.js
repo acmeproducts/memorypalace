@@ -9,14 +9,14 @@
     openrouter: { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', models: 'https://openrouter.ai/api/v1/models', model: 'anthropic/claude-sonnet-4.5' },
     anthropic: { name: 'Claude', url: 'https://api.anthropic.com/v1/messages', models: 'https://api.anthropic.com/v1/models', model: 'claude-sonnet-4-5' },
   };
-  const DEFAULT = { world: '', order: ['venice', 'openrouter', 'anthropic'], providers: { venice: { key: '', model: PROV.venice.model }, openrouter: { key: '', model: PROV.openrouter.model }, anthropic: { key: '', model: PROV.anthropic.model } }, gh: { owner: '', repo: '', branch: 'main', token: '' } };
+  const DEFAULT = { world: '', order: ['venice', 'openrouter', 'anthropic'], providers: { venice: { key: '', model: PROV.venice.model }, openrouter: { key: '', model: PROV.openrouter.model }, anthropic: { key: '', model: PROV.anthropic.model } }, gh: { owner: '', repo: '', branch: 'main', token: '' }, boards: { owner: 'acmeproducts', repo: 'stuff', branch: 'main', token: '' } };
   const clone = (o) => JSON.parse(JSON.stringify(o));
   function load() {
     let c = {}; try { c = JSON.parse(localStorage.getItem(CK) || '{}'); } catch (e) {}
     const d = clone(DEFAULT);
     d.world = String(c.world || ''); if (Array.isArray(c.order)) d.order = c.order.filter((p) => PROV[p]).concat(Object.keys(PROV).filter((p) => !(c.order || []).includes(p)));
     for (const p in PROV) Object.assign(d.providers[p], (c.providers || {})[p] || {});
-    Object.assign(d.gh, c.gh || {});
+    Object.assign(d.gh, c.gh || {}); Object.assign(d.boards, c.boards || {});
     return d;
   }
   const cfg = load();

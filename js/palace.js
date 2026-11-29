@@ -9,7 +9,7 @@
   const uid = () => Math.random().toString(36).slice(2, 10);
   const slug = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   const device = (() => { try { let d = localStorage.getItem('mp.device'); if (!d) { d = 'dev-' + uid(); localStorage.setItem('mp.device', d); } return d; } catch (e) { return 'dev-' + uid(); } })();
-  const AREAS = ['world', 'cards', 'inventory'];
+  const AREAS = ['world', 'inventory', 'placements'];
 
   /* ================= styles and icons ================= */
   document.head.append(el('style', { text: `
@@ -49,6 +49,9 @@
 .mpcard .md{padding:8px 10px;background:#f8fafc;border:1px solid #dfe2e7;border-radius:10px;min-height:72px;white-space:normal;word-break:break-word;line-height:1.45;cursor:text}.mpcard .md p{margin:0 0 8px}.mpcard .md p:last-child{margin-bottom:0}.mpcard .md ul{margin:0 0 8px 18px;padding:0}.mpcard .md a{color:#1d4ed8;text-decoration:underline}.mpcard .md code{background:#e2e8f0;padding:1px 4px;border-radius:4px;font-size:12px}.mpcard .md pre{background:#0f172a;color:#e2e8f0;padding:8px;border-radius:8px;overflow:auto}.mpcard .md .ph{color:#94a3b8}.mpcard .md img{max-width:100%;border-radius:8px}
 .mpcard .att{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:12.5px}.mpcard .att li{display:flex;justify-content:space-between;gap:8px;align-items:center}.mpcard .att button{border:0;background:none;padding:0 4px;font-size:16px;color:#777}.mpcard .ae{display:flex;flex-direction:column;gap:6px}.mpcard .att-add{display:inline-flex;align-self:flex-start;cursor:pointer;font-size:12px;color:#1f6feb;border:1px dashed #cfd3d9;border-radius:8px;padding:5px 10px}
 .mpcol h4 .tw{border:0;background:none;padding:0 4px;font-size:14px}
+
+.jchip{background:#ffd84a!important;border:1px solid #0a0d12!important;border-radius:999px!important;padding:4px 12px!important;font-weight:600!important}
+.mpcard .rel{display:flex;flex-wrap:wrap;gap:4px}.mpcard .rel .chip{padding:2px 6px}.mpcard .rel .chip button.tsb{border:0;background:none;padding:0 2px;color:#1f6feb;font-size:12px}
 ` }));
   const ic = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = d; return s; };
   const ICO = {
@@ -56,8 +59,8 @@
     cards: '<rect x="3" y="4" width="6" height="16" rx="1.5"/><rect x="11" y="4" width="6" height="10" rx="1.5"/><path d="M19.5 6.5v6"/>',
   };
   const icons = el('div', { id: 'mpIcons' });
-  const bCards = el('button', { type: 'button', title: 'Cards', 'aria-label': 'Cards' }, ic(ICO.cards)), bCfg = el('button', { type: 'button', title: 'Config', 'aria-label': 'Config' }, ic(ICO.gear)), syncDot = el('i', { class: 'dot' });
-  icons.append(bCards, bCfg, syncDot); document.body.append(icons);
+  const bCfg = el('button', { type: 'button', title: 'Config', 'aria-label': 'Config' }, ic(ICO.gear)), syncDot = el('i', { class: 'dot' });
+  icons.append(bCfg, syncDot); document.body.append(icons);
   function exitLock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} }
   // while a drawer is open, nothing behind it takes keys
   const inDrawer = (e) => e.target && e.target.closest && e.target.closest('.mpd');
@@ -92,16 +95,14 @@
 
   /* ================= areas: where each kind of data lives locally and how it is applied ================= */
   const CK = (a) => 'mp.local.' + (slug(cfg.world) || '_') + '.' + a;
-  function cardsDefault() { return { stages: ['Done', 'Doing', 'Next'], platforms: ['Gemini', 'Claude', 'ChatGPT', 'Perplexity'], cards: [], archive: [], collapsed: {}, cardCollapsed: {}, badge: { kind: 'info', value: '' } }; }
-  let cards = (() => { try { const c = JSON.parse(localStorage.getItem(CK('cards')) || 'null'); if (c && Array.isArray(c.cards)) return c; } catch (e) {} return cardsDefault(); })();
-  let inv = (() => { try { const c = JSON.parse(localStorage.getItem(CK('inventory')) || 'null'); if (Array.isArray(c)) return c; } catch (e) {} return []; })();
-  let applying = false;
+  const ld = (a, d) => { try { const c = JSON.parse(localStorage.getItem(CK(a)) || 'null'); if (c) return c; } catch (e) {} return d; };
+  let inv = ld('inventory', []); if (!Array.isArray(inv)) inv = [];
+  let plc = normPlc(ld('placements', null)), applying = false;
   const A = {
     world: { get: () => { const d = YX.serialize(); delete d.player; return d; }, set: (d) => { applying = true; try { YX.restore(d, { instant: true, player: false }); known = null; try { localStorage.setItem('yanchu.world.v1', JSON.stringify(YX.serialize())); } catch (e) {} } finally { applying = false; } } },
     inventory: { get: () => inv, set: (d) => { inv = Array.isArray(d) ? d : []; try { localStorage.setItem(CK('inventory'), JSON.stringify(inv)); } catch (e) {} paintInv(); } },
-    cards: { get: () => cards, set: (d) => { cards = normCards(d); localStorage.setItem(CK('cards'), JSON.stringify(cards)); texCache.clear(); renderCards(); syncMarkers(true); } },
+    placements: { get: () => plc, set: (d) => { plc = normPlc(d); try { localStorage.setItem(CK('placements'), JSON.stringify(plc)); } catch (e) {} texCache.clear(); syncMarkers(true); loadPlaced(); paintLib(); } },
   };
-  function normCards(d) { d = d && Array.isArray(d.cards) ? d : cardsDefault(); d.stages = Array.isArray(d.stages) && d.stages.length ? d.stages : cardsDefault().stages; d.archive = Array.isArray(d.archive) ? d.archive : []; if (!d.badge || !d.badge.kind) d.badge = { kind: 'info', value: '' }; if (!Array.isArray(d.platforms) || !d.platforms.length) d.platforms = cardsDefault().platforms; d.collapsed = d.collapsed || {}; d.cardCollapsed = d.cardCollapsed || {}; for (const c of d.cards.concat(d.archive)) { c.platform = c.platform || d.platforms[0]; c.lineage = c.lineage || 'pre-base'; c.dev = c.dev || ''; c.live = c.live || ''; c.files = Array.isArray(c.files) ? c.files : []; c.tags = Array.isArray(c.tags) ? c.tags : []; c.notes = c.notes || ''; c.statusColor = c.statusColor || 'gray'; } return d; }
 
   /* ================= sync: last update wins; the file keeps the last three earlier versions ================= */
   const SK = () => 'mp.sync.' + slug(cfg.world);
@@ -135,7 +136,7 @@
     } catch (e) { setStatus('bad', 'Sync failed: ' + (e.message || e)); }
     busy = false;
   }
-  const hasContent = (area) => area === 'inventory' ? inv.length > 0 : area === 'world' ? W.objs && W.objs.size > 0 : cards.cards.length > 0 || cards.archive.length > 0;
+  const hasContent = (area) => area === 'inventory' ? inv.length > 0 : area === 'world' ? W.objs && W.objs.size > 0 : plc.items.length > 0;
   function loadSSIfNeeded() { if (!ss._w || ss._w !== slug(cfg.world)) { loadSS(); ss._w = slug(cfg.world); } }
   async function push(area, remote, forceData) {
     for (let tries = 0; tries < 4; tries++) {
@@ -155,12 +156,11 @@
 
   /* ================= config drawer ================= */
   function drawer(id, title) { const d = el('aside', { class: 'mpd', id, role: 'dialog', 'aria-label': title }); d.append(el('header', {}, el('h2', { text: title }), el('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: () => closeAll(), text: '×' })), el('div', { class: 'body' })); d.addEventListener('click', (e) => e.stopPropagation()); d.addEventListener('pointerdown', (e) => e.stopPropagation()); document.body.append(d); return d; }
-  const dCfg = drawer('mpCfg', 'Config'), dCards = drawer('mpCards', 'Cards');
+  const dCfg = drawer('mpCfg', 'Config'), dCards = drawer('mpCards', 'Card');
   function closeAll() { try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {} dCfg.classList.remove('open'); dCards.classList.remove('open'); }
   function openCfg(focus, said) { closeAll(); exitLock(); paintCfg(said); dCfg.classList.add('open'); if (focus === 'ai') setTimeout(() => { const i = $('#mpk-' + (MP.chain()[0] || cfg.order[0]), dCfg); if (i) i.focus(); }, 250); }
   MP.openDrawer = (what, said) => openCfg(what, said);
   bCfg.onclick = (e) => { e.stopPropagation(); dCfg.classList.contains('open') ? closeAll() : openCfg(); };
-  bCards.onclick = (e) => { e.stopPropagation(); if (dCards.classList.contains('open')) return closeAll(); closeAll(); exitLock(); renderCards(); dCards.classList.add('open'); };
   icons.addEventListener('pointerdown', (e) => e.stopPropagation()); icons.addEventListener('click', (e) => e.stopPropagation());
 
   function paintCfg(said) {
@@ -168,10 +168,15 @@
     if (said) b.append(el('div', { class: 'st', text: 'Needs an AI key: “' + said + '”. Add one below and it runs right away.' }));
     b.append(el('h3', { text: 'World' }), el('label', { text: 'World name (same name on any device = same world)' }), el('input', { id: 'mpWorld', value: cfg.world, placeholder: 'e.g. my-house', autocomplete: 'off' }),
       el('div', { class: 'st', id: 'mpSync', text: status.text || 'Saved on this device only.' }), el('div', { class: 'row' }, el('button', { class: 'pri', type: 'button', text: 'Save & sync now', onclick: saveCfg }), el('button', { type: 'button', text: 'Test GitHub', onclick: testGH })));
-    b.append(el('h3', { text: 'Inventory' }), el('div', { id: 'mpInv' })); paintInv();
-    b.append(el('h3', { text: 'GitHub storage' }), el('div', { class: 'muted', text: 'Where the world and cards are kept: palace/<world>/world.json and cards.json. Each file keeps the three versions before the current one. Last update wins.' }),
+    b.append(el('button', { type: 'button', text: 'Card badge…', style: 'margin-top:8px', onclick: () => openBadge() }));
+    b.append(el('h3', { text: 'Inventory' }), el('div', { class: 'muted', text: 'What you have built. Tap Jump to go there.' }), el('div', { id: 'mpInv' })); paintInv();
+    b.append(el('h3', { text: 'Library' }), el('div', { class: 'muted', text: 'Cards standing in this world. Tap Jump to go there.' }), el('div', { id: 'mpLib' })); paintLib(); loadPlaced();
+    b.append(el('h3', { text: 'GitHub storage' }), el('div', { class: 'muted', text: 'Where this world is kept: palace/<world>/world.json, placements.json and inventory.json. Each file keeps the three versions before the current one. Last update wins.' }),
       el('div', { class: 'row' }, el('div', {}, el('label', { text: 'Owner' }), el('input', { id: 'mpOwner', value: cfg.gh.owner, placeholder: 'acmeproducts' })), el('div', {}, el('label', { text: 'Repo' }), el('input', { id: 'mpRepo', value: cfg.gh.repo, placeholder: 'stuff' })), el('div', {}, el('label', { text: 'Branch' }), el('input', { id: 'mpBranch', value: cfg.gh.branch || 'main' }))),
       el('label', { text: 'Token (fine-grained, Contents: read & write on that repo)' }), el('input', { id: 'mpTok', type: 'password', value: cfg.gh.token, autocomplete: 'off', placeholder: 'github_pat_…' }));
+    b.append(el('h3', { text: 'Card boards' }), el('div', { class: 'muted', text: 'Where the kanban boards are (the same files kanban.html uses). Cards are read from and saved to these in place. Leave the token empty to use the one above.' }),
+      el('div', { class: 'row' }, el('div', {}, el('label', { text: 'Owner' }), el('input', { id: 'mpbOwner', value: cfg.boards.owner })), el('div', {}, el('label', { text: 'Repo' }), el('input', { id: 'mpbRepo', value: cfg.boards.repo })), el('div', {}, el('label', { text: 'Branch' }), el('input', { id: 'mpbBranch', value: cfg.boards.branch || 'main' }))),
+      el('label', { text: 'Token (optional)' }), el('input', { id: 'mpbTok', type: 'password', value: cfg.boards.token, autocomplete: 'off', placeholder: 'same as above if empty' }));
     b.append(el('h3', { text: 'AI (first one with a key is tried first)' }));
     cfg.order.forEach((p, i) => {
       const dl = el('datalist', { id: 'mpm-' + p });
@@ -185,12 +190,13 @@
   function readCfg() {
     const v = (id) => { const e = $('#' + id, dCfg); return e ? e.value.trim() : null; };
     if (v('mpWorld') !== null) cfg.world = v('mpWorld'); if (v('mpOwner') !== null) { cfg.gh.owner = v('mpOwner'); cfg.gh.repo = v('mpRepo'); cfg.gh.branch = v('mpBranch') || 'main'; cfg.gh.token = v('mpTok'); }
+    if (v('mpbOwner') !== null) { cfg.boards.owner = v('mpbOwner'); cfg.boards.repo = v('mpbRepo'); cfg.boards.branch = v('mpbBranch') || 'main'; cfg.boards.token = v('mpbTok'); }
     for (const p of cfg.order) { const k = v('mpk-' + p); if (k !== null) { cfg.providers[p].key = k; cfg.providers[p].model = v('mpmo-' + p) || PROV[p].model; } }
   }
   async function saveCfg() {
     const was = slug(cfg.world); readCfg(); MP.save(); MP.keysChanged();
-    if (slug(cfg.world) !== was) { loadSS(); ss._w = slug(cfg.world); try { const c = JSON.parse(localStorage.getItem(CK('cards')) || 'null'); cards = c && Array.isArray(c.cards) ? normCards(c) : cardsDefault(); } catch (e) { cards = cardsDefault(); } }
-    primeSS(); saveSS(); await sync(); renderCards(); syncMarkers();
+    if (slug(cfg.world) !== was) { loadSS(); ss._w = slug(cfg.world); plc = normPlc(ld('placements', null)); inv = ld('inventory', []); if (!Array.isArray(inv)) inv = []; syncMarkers(true); }
+    primeSS(); saveSS(); await sync(); loadPlaced();
   }
   function primeSS() { for (const a of AREAS) if (!ss[a].hash) ss[a].hash = hashOf(A[a].get()); } // first time on this device for this world: nothing counts as a local change yet, so the repo's copy wins
   async function testGH() { readCfg(); if (!ghOK()) return setStatus('bad', 'Enter a world name, owner and repo first.'); try { const r = await fetch('https://api.github.com/repos/' + cfg.gh.owner + '/' + cfg.gh.repo, { headers: ghHdr() }); if (!r.ok) throw new Error(r.status + ' ' + ((await r.json().catch(() => ({}))).message || '')); const j = await r.json(); setStatus('ok', 'Repo found' + (j.permissions && j.permissions.push ? ', you can write.' : cfg.gh.token ? ', but this token cannot write.' : '. Add a token to write.')); } catch (e) { setStatus('bad', 'GitHub: ' + (e.message || e)); } }
@@ -205,7 +211,6 @@
     }
   }
 
-  /* ================= cards: the card from kanban.html, in the palace ================= */
   const PLATFORMS0 = ['Gemini', 'Claude', 'ChatGPT', 'Perplexity'], LINEAGES = ['pre-base', 'base', 'pre-ship', 'ship', 'post-ship', 'post-ship-plus-1', 'post-ship-plus-x'];
   const COLORS = { gray: '#9ca3af', red: '#ef4444', yellow: '#eab308', green: '#22c55e', blue: '#3b82f6', orange: '#f97316', white: '#ffffff', black: '#111827' }, CN = Object.keys(COLORS);
   const normColor = (c) => (CN.includes(String(c || '').trim().toLowerCase()) ? String(c).trim().toLowerCase() : 'gray');
@@ -241,23 +246,102 @@
     }
     if (inList) html += '</ul>'; if (inCode) html += '</code></pre>'; return html;
   }
-  const save = () => { try { localStorage.setItem(CK('cards'), JSON.stringify(cards)); } catch (e) {} touch('cards'); };
-  const posOf = (stage) => { const l = cards.cards.filter((c) => c.stage === stage); return l.length ? Math.max(...l.map((c) => c.pos || 0)) + 1 : 0; };
-  const tagHistory = () => normTags([].concat(...cards.cards.concat(cards.archive).map((c) => c.tags || []))).filter((t) => !dismissed().includes(t));
+  /* ================= boards: the card boards of kanban.html, read and written in place =================
+     A card lives on a board (one JSON file per board, the same files kanban.html uses). The world keeps only where cards stand.
+     Saving is card by card: fetch the latest board, change only the cards that changed (the newer edit of each card wins), write. */
+  const bTok = () => cfg.boards.token || cfg.gh.token;
+  const bOK = () => cfg.boards.owner && cfg.boards.repo;
+  const bURL = (path) => 'https://api.github.com/repos/' + encodeURIComponent(cfg.boards.owner) + '/' + encodeURIComponent(cfg.boards.repo) + '/contents/' + path.split('/').map(encodeURIComponent).join('/');
+  const bHdr = (more) => Object.assign({ Accept: 'application/vnd.github+json' }, bTok() ? { Authorization: 'Bearer ' + bTok() } : {}, more || {});
+  const bEtag = {};
+  async function bGet(path, fresh) { // -> { sha, json } | null
+    if (!bOK()) throw new Error('Set the boards repo in Config.');
+    const h = bHdr(); const c = bEtag[path]; if (c && !fresh) h['If-None-Match'] = c.tag;
+    const r = await fetch(bURL(path) + '?ref=' + encodeURIComponent(cfg.boards.branch || 'main') + (fresh || !c ? '&_=' + Date.now() : ''), { headers: h, cache: 'no-store' });
+    if (r.status === 304 && c) return c.res; if (r.status === 404) return null;
+    if (!r.ok) throw new Error('GitHub ' + r.status + ': ' + ((await r.json().catch(() => ({}))).message || ''));
+    const j = await r.json(); let txt; if (j.content) txt = dec(j.content); else { const rr = await fetch(bURL(path) + '?ref=' + encodeURIComponent(cfg.boards.branch || 'main'), { headers: bHdr({ Accept: 'application/vnd.github.raw+json' }), cache: 'no-store' }); if (!rr.ok) throw new Error('GitHub ' + rr.status); txt = await rr.text(); }
+    const res = { sha: j.sha, json: JSON.parse(txt) }, t = r.headers.get('ETag'); if (t) bEtag[path] = { tag: t, res }; return res;
+  }
+  const boardSlug = (name) => (String(name || '').toLowerCase().trim().replace(/[^A-Za-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'kanban');
+  const boards = new Map(); let index = null, indexAt = 0;
+  async function loadIndex(force) {
+    if (index && !force && Date.now() - indexAt < 60000) return index;
+    const r = await bGet('kanban-boards.json', force), list = r && r.json && Array.isArray(r.json.boards) ? r.json.boards : [];
+    index = list.filter((b) => b && b.name && !b.archived).map((b) => ({ name: b.name, slug: boardSlug(b.name), count: +b.cardCount || 0 })); indexAt = Date.now(); return index;
+  }
+  const boardName = (slug) => { const i = (index || []).find((x) => x.slug === slug); return i ? i.name : slug; };
+  function normBoard(d) {
+    d = d && typeof d === 'object' ? d : {}; d.cards = Array.isArray(d.cards) ? d.cards : []; d.archive = Array.isArray(d.archive) ? d.archive : []; d.platforms = Array.isArray(d.platforms) && d.platforms.length ? d.platforms : PLATFORMS0.slice(); d.stages = Array.isArray(d.stages) && d.stages.length ? d.stages : ['Done', 'Doing', 'Next']; d.collapsed = d.collapsed || {};
+    for (const c of d.cards.concat(d.archive)) { c.platform = c.platform || d.platforms[0]; c.lineage = c.lineage || LINEAGES[0]; c.dev = c.dev || ''; c.live = c.live || ''; c.tags = Array.isArray(c.tags) ? c.tags : []; c.notes = c.notes || ''; c.statusColor = c.statusColor || 'gray'; if (!Array.isArray(c.files)) c.files = []; }
+    return d;
+  }
+  async function loadBoard(slug, force) {
+    let b = boards.get(slug); if (b && b.changed.size) return b; // unsaved edits here: do not overwrite them
+    if (b && !force && Date.now() - b.at < 30000) return b;
+    const r = await bGet(slug + '.json', !!force); if (!r) return b || null;
+    const data = normBoard(r.json); if (b) { b.sha = r.sha; b.data = data; b.at = Date.now(); } else { b = { slug, sha: r.sha, data, at: Date.now(), changed: new Set(), removed: new Set(), meta: false }; boards.set(slug, b); }
+    if (slug === curBoard) cards = b.data; return b;
+  }
+  async function loadAll(each) { const idx = await loadIndex(); const todo = idx.filter((i) => i.count > 0 || boards.has(i.slug)); let n = 0; await Promise.all([0, 1, 2, 3].map(async () => { while (n < todo.length) { const i = todo[n++]; try { await loadBoard(i.slug); } catch (e) { /* one board failing must not hide the others */ } if (each) each(); } })); }
+  const cardOf = (slug, id) => { const b = boards.get(slug); return b ? b.data.cards.find((c) => c.id === id) || b.data.archive.find((c) => c.id === id) || null : null; };
+  function mergeBoards(remote, local, changed, removed, meta) {
+    if (!remote) return JSON.parse(JSON.stringify(local)); const out = JSON.parse(JSON.stringify(remote)); const all = () => out.cards.concat(out.archive);
+    for (const id of removed) { out.cards = out.cards.filter((c) => c.id !== id); out.archive = out.archive.filter((c) => c.id !== id); }
+    for (const id of changed) {
+      const lc = local.cards.find((x) => x.id === id), la = local.archive.find((x) => x.id === id), c = lc || la; if (!c) continue;
+      const r = all().find((x) => x.id === id); if (r && (r.updatedAt || 0) > (c.updatedAt || 0)) continue; // somebody else changed it later: theirs stays
+      out.cards = out.cards.filter((x) => x.id !== id); out.archive = out.archive.filter((x) => x.id !== id); (lc ? out.cards : out.archive).push(JSON.parse(JSON.stringify(c)));
+    }
+    if (meta) { out.stages = local.stages.slice(); out.platforms = local.platforms.slice(); out.collapsed = Object.assign({}, local.collapsed); }
+    return out;
+  }
+  const saveTimers = {};
+  function saveB(slug) { const b = boards.get(slug); if (!b) return; clearTimeout(saveTimers[slug]); saveTimers[slug] = setTimeout(() => flushBoard(slug), 800); setStatus('busy', 'Saving card…'); }
+  async function flushBoard(slug) {
+    const b = boards.get(slug); if (!b || (!b.changed.size && !b.removed.size && !b.meta)) return;
+    if (!bTok()) { setStatus('bad', 'Card edits stay on this device until you add a GitHub token in Config.'); return; }
+    try {
+      for (let t = 0; t < 4; t++) {
+        const r = await bGet(slug + '.json', true), merged = mergeBoards(r ? normBoard(r.json) : null, b.data, b.changed, b.removed, b.meta); merged.lastModified = Date.now();
+        const body = { message: 'Palace: update ' + slug, content: enc(JSON.stringify(merged, null, 2)), branch: cfg.boards.branch || 'main' }; if (r) body.sha = r.sha;
+        const res = await fetch(bURL(slug + '.json'), { method: 'PUT', headers: bHdr({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+        if (res.status === 409 || res.status === 422) continue;
+        if (res.status === 404) { setStatus('bad', 'Boards repo not found, or the token cannot write to it (' + cfg.boards.owner + '/' + cfg.boards.repo + ').'); return; }
+        if (!res.ok) { setStatus('bad', 'Saving the card failed: GitHub ' + res.status); return; }
+        b.data = normBoard(merged); if (slug === curBoard) cards = b.data; delete bEtag[slug + '.json']; b.changed.clear(); b.removed.clear(); b.meta = false; b.at = Date.now(); setStatus('ok', 'Saved to ' + boardName(slug)); return;
+      }
+      setStatus('bad', 'The board kept changing, try again.');
+    } catch (e) { setStatus('bad', 'Saving the card failed: ' + (e.message || e)); }
+  }
+  window.addEventListener('pagehide', () => { for (const slug of boards.keys()) flushBoard(slug); });
+
+  /* ================= where cards stand in this world (the world's own data; the cards stay on their boards) ================= */
+  function plcDefault() { return { items: [], badge: { kind: 'info', value: '' }, defaultBoard: '' }; }
+  function normPlc(d) { d = d && typeof d === 'object' ? d : plcDefault(); d.items = Array.isArray(d.items) ? d.items.filter((p) => p && p.board && p.card && isFinite(p.x) && isFinite(p.y) && isFinite(p.z)) : []; if (!d.badge || !d.badge.kind) d.badge = { kind: 'info', value: '' }; d.defaultBoard = d.defaultBoard || ''; return d; }
+  const savePlc = () => { try { localStorage.setItem(CK('placements'), JSON.stringify(plc)); } catch (e) {} touch('placements'); };
+  const pkey = (b, id) => b + '|' + id, placedKeys = () => new Set(plc.items.map((p) => pkey(p.board, p.card))), placementOf = (b, id) => plc.items.find((p) => p.board === b && p.card === id);
+  function addPlacement(board, card, pt) { plc.items = plc.items.filter((p) => !(p.board === board && p.card === card)); plc.items.push({ id: uid(), board, card, x: pt.x, y: pt.y, z: pt.z }); savePlc(); syncMarkers(); }
+  function removePlacement(p) { plc.items = plc.items.filter((x) => x !== p); savePlc(); syncMarkers(); paintLib(); }
+
+  /* ---- cards: state and helpers ---- */
+  let cards = normBoard(null), curBoard = '', query = '';
+  const coll = new Map(); // which cards are expanded in the board view (this device only)
+  const posTop = (stage) => { const l = cards.cards.filter((c) => c.stage === stage); return l.length ? Math.min(...l.map((c) => c.pos || 0)) - 1 : 0; };
+  const tagHistory = () => { const all = []; for (const b of boards.values()) for (const c of b.data.cards.concat(b.data.archive)) all.push(...(c.tags || [])); return normTags(all).filter((t) => !dismissed().includes(t)); };
   const dismissed = () => { try { return JSON.parse(localStorage.getItem('mp.tags.dismissed') || '[]'); } catch (e) { return []; } };
   const dismiss = (t) => { try { localStorage.setItem('mp.tags.dismissed', JSON.stringify(normTags(dismissed().concat(t)))); } catch (e) {} };
-  function cardDefaults(d) { const now = Date.now(); return Object.assign({ id: uid(), title: '', platform: (cards.platforms || PLATFORMS0)[0], stage: cards.stages[0], lineage: LINEAGES[0], dev: '', live: '', statusColor: 'gray', tags: [], notes: '', files: [], pin: null, pos: 0, createdAt: now, updatedAt: now }, d); }
-  function newCard(stage, pin) { const st = stage || cards.stages[0], c = cardDefaults({ stage: st, pin: pin || null, pos: posOf(st) }); cards.cards.push(c); cards.cardCollapsed[c.id] = false; query = ''; save(); renderCards(); syncMarkers(); setTimeout(() => { const t = $('[data-card="' + c.id + '"] [data-f="title"]', dCards); if (t) t.focus(); }, 80); return c; }
-  function dupCard(c) { const n = Object.assign({}, c, { id: uid(), title: (c.title || '(untitled)') + ' (copy)', createdAt: Date.now(), updatedAt: Date.now(), pos: posOf(c.stage), pin: null, tags: (c.tags || []).slice(), files: (c.files || []).map((f) => Object.assign({}, f)) }); cards.cards.push(n); save(); renderCards(); }
-  function upd(c, patch, rerender) { Object.assign(c, patch, { updatedAt: Date.now() }); c.tags = normTags(c.tags); c.dev = String(c.dev || '').trim(); c.live = String(c.live || '').trim(); save(); if (rerender !== false) renderCards(); syncMarkers(); }
-  let query = '';
-  const matches = (c) => { if (!query) return true; const q = query.toLowerCase(); return [c.title, c.notes, c.platform, c.lineage, c.stage, (c.tags || []).join(' ')].join('\n').toLowerCase().includes(q); };
-  function here() { const P = W.player, f = { x: -Math.sin(P.yaw), z: -Math.cos(P.yaw) }; return { x: +(P.x + f.x * 3).toFixed(2), y: +Math.max(1.2, P.y).toFixed(2), z: +(P.z + f.z * 3).toFixed(2) }; }
-  function go(c) { if (!c.pin) return; const p = c.pin, P = W.player, dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz) || 1, tx = p.x - dx / d * 3, tz = p.z - dz / d * 3; YX.setPose({ x: tx, y: Math.max(P.y, 1.6), z: tz, yaw: Math.atan2(-(p.x - tx), -(p.z - tz)), pitch: P.pitch || 0 }); closeAll(); }
-  const SVG_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h11v13H8V8Zm-3-5h11v3H8a3 3 0 0 0-3 3v8H5V3Z"/></svg>', SVG_ARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h5v2H3V5h5l1-2Zm1 7h2v8h-2v-8Zm4 0h2v8h-2v-8ZM8 10h2v8H8v-8Zm-1 10h10a2 2 0 0 0 2-2V8H5v10a2 2 0 0 0 2 2Z"/></svg>';
-  const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
-  const fmtBytes = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+  const mark = (c) => { const b = boards.get(curBoard); if (b) b.changed.add(c.id); };
+  function upd(c, patch, rerender) { Object.assign(c, patch, { updatedAt: Date.now() }); c.tags = normTags(c.tags); c.dev = String(c.dev || '').trim(); c.live = String(c.live || '').trim(); mark(c); saveB(curBoard); if (rerender !== false) redraw(); syncMarkers(); }
+  function newCardIn(slug) { // a blank card on a board, in kanban.html's own shape
+    const b = boards.get(slug); if (!b) return null; const d = b.data, st = d.stages[0], now = Date.now();
+    const c = { id: uid(), title: '', platform: d.platforms[0], stage: st, lineage: LINEAGES[0], dev: '', live: '', statusColor: 'gray', tags: [], notes: '', pos: (d.cards.filter((x) => x.stage === st).reduce((m, x) => Math.min(m, x.pos || 0), 0)) - 1, createdAt: now, updatedAt: now, files: [] };
+    d.cards.push(c); b.changed.add(c.id); saveB(slug); return c;
+  }
+  const lastSeen = () => { const m = ((x) => (x ? x.textContent : ''))(document.querySelector('#mpDraw .upd')); return m; };
 
+  /* ---- the card, as kanban.html draws it ---- */
+  const SVG_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h11v13H8V8Zm-3-5h11v3H8a3 3 0 0 0-3 3v8H5V3Z"/></svg>', SVG_ARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h5v2H3V5h5l1-2Zm1 7h2v8h-2v-8Zm4 0h2v8h-2v-8ZM8 10h2v8H8v-8Zm-1 10h10a2 2 0 0 0 2-2V8H5v10a2 2 0 0 0 2 2Z"/></svg>';
   function tagEditor(tagArr, changed) { // the kanban tag editor: chips, type + Enter, suggestions from every tag in the palace
     const wrap = el('div', { class: 'ite' }), assigned = el('div', { class: 'ite-a' }), tagIn = el('input', { placeholder: 'type tag, press Enter', autocapitalize: 'none', autocomplete: 'off', enterkeyhint: 'done' }), sugLabel = el('div', { class: 'ite-l', text: 'Suggestions (tap to add · × to dismiss)' }), sug = el('div', { class: 'ite-s' }), clr = el('button', { type: 'button', class: 'ite-x', text: '×', style: 'display:none', 'aria-label': 'Clear tag input' });
     const inRow = el('div', { class: 'ite-r' }, el('div', { class: 'ite-w' }, tagIn, clr), el('button', { type: 'button', text: 'Add', onclick: () => commit() }));
@@ -276,74 +360,111 @@
     paintA(); paintS(); return wrap;
   }
 
-  function cardEl(c) {
-    const collapsed = cards.cardCollapsed[c.id] !== false, e = el('article', { class: 'mpcard' + (query && matches(c) ? ' hit' : ''), 'data-card': c.id });
-    // the working copy: edits go here, and are saved when focus leaves the card's detail (as in kanban.html)
-    const m = { title: c.title || '', platform: c.platform, stage: c.stage, lineage: normLineage(c.lineage), dev: c.dev || '', live: c.live || '', tagArr: (c.tags || []).slice(), notes: c.notes || '', files: (c.files || []).slice() };
-    const saveInline = () => { const patch = { title: m.title.trim() || '(untitled)', platform: m.platform, stage: m.stage, lineage: m.lineage, dev: m.dev.trim(), live: m.live.trim(), tags: m.tagArr.slice(), notes: m.notes.trim(), files: m.files.slice() };
-      if (patch.title === c.title && patch.platform === c.platform && patch.stage === c.stage && patch.lineage === normLineage(c.lineage) && patch.dev === (c.dev || '') && patch.live === (c.live || '') && patch.notes === (c.notes || '') && JSON.stringify(patch.tags) === JSON.stringify(c.tags || []) && JSON.stringify(patch.files) === JSON.stringify(c.files || [])) return;
-      if (patch.stage !== c.stage) patch.pos = posOf(patch.stage); upd(c, patch); };
-    const title = el('button', { class: 'ttl', type: 'button', text: c.title || '(untitled)', title: collapsed ? 'Expand card' : 'Collapse card', onclick: (ev) => { ev.stopPropagation(); cards.cardCollapsed[c.id] = !collapsed; save(); renderCards(); } });
+  function cardEl(c, opts) {
+    opts = opts || {}; const collapsed = opts.open ? false : coll.get(c.id) !== false, e = el('article', { class: 'mpcard' + (query && matches(c) ? ' hit' : ''), 'data-card': c.id }), slugHere = curBoard;
+    const m = { title: c.title || '', platform: c.platform, stage: c.stage, lineage: normLineage(c.lineage), dev: c.dev || '', live: c.live || '', tagArr: (c.tags || []).slice(), notes: c.notes || '', related: (c.related || []).slice() };
+    let st0 = 0; const later = () => { clearTimeout(st0); st0 = setTimeout(() => saveInline(true), 1500); }; // edits are kept a moment after you stop typing, without redrawing under your fingers
+    const saveInline = (quiet) => { clearTimeout(st0); const patch = { title: m.title.trim() || '(untitled)', platform: m.platform, stage: m.stage, lineage: m.lineage, dev: m.dev.trim(), live: m.live.trim(), tags: m.tagArr.slice(), notes: m.notes.trim(), related: m.related.slice() };
+      if (!patch.related.length && !c.related) delete patch.related;
+      if (patch.title === c.title && patch.platform === c.platform && patch.stage === c.stage && patch.lineage === normLineage(c.lineage) && patch.dev === (c.dev || '') && patch.live === (c.live || '') && patch.notes === (c.notes || '') && JSON.stringify(patch.tags) === JSON.stringify(c.tags || []) && JSON.stringify(patch.related || []) === JSON.stringify(c.related || [])) return;
+      if (patch.stage !== c.stage) patch.pos = posTop(patch.stage); upd(c, patch, quiet ? false : undefined); };
+    const title = el('button', { class: 'ttl', type: 'button', text: c.title || '(untitled)', title: collapsed ? 'Expand card' : 'Collapse card', onclick: (ev) => { ev.stopPropagation(); if (opts.open) return; coll.set(c.id, collapsed ? false : true); redraw(); } });
     const link = (label, url) => { const u = normalizeUrl(url); if (!u) return el('span', { class: 'empty', text: label }); const a = el('a', { text: label, href: u, target: '_blank', rel: 'noopener' }); a.addEventListener('click', (ev) => ev.stopPropagation()); return a; };
     const dot = el('button', { class: 'sd', type: 'button', title: 'Status: ' + normColor(c.statusColor), 'aria-label': 'Change status colour', style: 'background:' + COLORS[normColor(c.statusColor)] + (normColor(c.statusColor) === 'white' ? ';border:1px solid #cbd5e1' : ';border:0') });
     const pal = el('div', { class: 'pal', style: 'display:none' }); CN.forEach((n) => pal.append(el('button', { type: 'button', title: n, style: 'background:' + COLORS[n] + (n === 'white' ? ';border:1px solid #cbd5e1' : ''), onclick: (ev) => { ev.stopPropagation(); upd(c, { statusColor: n }); } })));
     dot.onclick = (ev) => { ev.stopPropagation(); pal.style.display = pal.style.display === 'none' ? 'flex' : 'none'; };
-    const copy = el('button', { class: 'ic cp', type: 'button', title: 'Duplicate card', 'aria-label': 'Duplicate card', onclick: (ev) => { ev.stopPropagation(); dupCard(c); } }); copy.innerHTML = SVG_COPY;
-    const arch = el('button', { class: 'ic ar', type: 'button', title: 'Archive card', 'aria-label': 'Archive card', onclick: (ev) => { ev.stopPropagation(); cards.cards = cards.cards.filter((x) => x !== c); cards.archive.unshift(c); save(); renderCards(); syncMarkers(); } }); arch.innerHTML = SVG_ARCH;
+    const copy = el('button', { class: 'ic cp', type: 'button', title: 'Duplicate card', 'aria-label': 'Duplicate card', onclick: (ev) => { ev.stopPropagation(); const n = Object.assign({}, c, { id: uid(), title: (c.title || '(untitled)') + ' (copy)', createdAt: Date.now(), updatedAt: Date.now(), pos: posTop(c.stage), tags: (c.tags || []).slice(), files: (c.files || []).map((f) => Object.assign({}, f)), related: (c.related || []).slice() }); cards.cards.push(n); mark(n); saveB(curBoard); redraw(); } }); copy.innerHTML = SVG_COPY;
+    const arch = el('button', { class: 'ic ar', type: 'button', title: 'Archive card', 'aria-label': 'Archive card', onclick: (ev) => { ev.stopPropagation(); cards.cards = cards.cards.filter((x) => x !== c); cards.archive.unshift(c); c.updatedAt = Date.now(); mark(c); saveB(curBoard); redraw(); syncMarkers(); } }); arch.innerHTML = SVG_ARCH;
     e.append(el('div', { class: 'line' }, title, el('span', { class: 'lk' }, link('Dev', c.dev), link('Live', c.live), dot)), pal, copy, arch);
-    const chips = el('div', { class: 'ctags' }); const sc = (t, cls) => { const b = el('button', { type: 'button', class: 'chip tsb ' + (cls || ''), text: t, title: 'Search: ' + t, onclick: (ev) => { ev.stopPropagation(); setQuery(t); } }); return b; };
+    const chips = el('div', { class: 'ctags' }); const sc = (t, cls) => el('button', { type: 'button', class: 'chip tsb ' + (cls || ''), text: t, title: 'Search: ' + t, onclick: (ev) => { ev.stopPropagation(); if (view.mode === 'card') { showBoard(slugHere); } setQuery(t); } });
     chips.append(sc(c.platform, 'plat'), sc(normLineage(c.lineage), 'lin')); (c.tags || []).forEach((t) => chips.append(sc(t))); e.append(chips);
-    if (c.pin) { const pb = el('button', { type: 'button', class: 'chip tsb', text: '📍 go there', onclick: (ev) => { ev.stopPropagation(); go(c); } }); chips.append(pb); }
+    const pl = placementOf(slugHere, c.id); if (pl) chips.append(el('button', { type: 'button', class: 'chip tsb', text: '📍 go there', onclick: (ev) => { ev.stopPropagation(); jumpTo(pl.x, pl.y, pl.z, 1); } }));
     const det = el('div', { class: 'det' + (collapsed ? ' collapsed' : '') }); for (const ev of ['pointerdown', 'pointerup']) det.addEventListener(ev, (x) => x.stopPropagation());
     det.addEventListener('focusout', (ev) => { if (det.contains(ev.relatedTarget)) return; saveInline(); });
     const field = (label, node, full) => el('div', { class: 'f' + (full ? ' full' : '') }, el('label', { text: label }), node);
-    const sel = (opts, cur, on) => { const s = el('select', { onchange: (ev) => on(ev.target.value) }); opts.forEach((o) => s.append(el('option', Object.assign({ value: o, text: o }, o === cur ? { selected: '' } : {})))); return s; };
-    const titleIn = el('input', { 'data-f': 'title', value: m.title, placeholder: 'Card title', oninput: (ev) => { m.title = ev.target.value; } });
-    const plats = (cards.platforms || PLATFORMS0).includes(m.platform) ? cards.platforms : (cards.platforms || PLATFORMS0).concat(m.platform);
-    const urlIn = (key, ph) => el('input', { value: m[key], placeholder: ph, inputmode: 'url', autocapitalize: 'none', autocomplete: 'off', oninput: (ev) => { m[key] = ev.target.value; }, onblur: (ev) => { const n = normalizeUrl(ev.target.value); if (n !== ev.target.value) { ev.target.value = n; m[key] = n; } } });
-    const notesIn = el('textarea', { rows: '4', placeholder: 'Notes or linktext--url' }); notesIn.value = m.notes; const prev = el('div', { class: 'md', tabindex: '0', 'data-placeholder': 'Notes or linktext--url' });
+    const sel = (opts2, cur, on) => { const s = el('select', { onchange: (ev) => { on(ev.target.value); later(); } }); opts2.forEach((o) => s.append(el('option', Object.assign({ value: o, text: o }, o === cur ? { selected: '' } : {})))); return s; };
+    const titleIn = el('input', { 'data-f': 'title', value: m.title, placeholder: 'Card title', oninput: (ev) => { m.title = ev.target.value; later(); } });
+    const plats = cards.platforms.includes(m.platform) ? cards.platforms : cards.platforms.concat(m.platform);
+    const urlIn = (key, ph) => el('input', { value: m[key], placeholder: ph, inputmode: 'url', autocapitalize: 'none', autocomplete: 'off', oninput: (ev) => { m[key] = ev.target.value; later(); }, onblur: (ev) => { const n = normalizeUrl(ev.target.value); if (n !== ev.target.value) { ev.target.value = n; m[key] = n; } } });
+    const notesIn = el('textarea', { rows: '4', placeholder: 'Notes or linktext--url' }); notesIn.value = m.notes; const prev = el('div', { class: 'md', tabindex: '0' });
     const showPrev = () => { notesIn.style.display = 'none'; prev.style.display = ''; prev.innerHTML = m.notes ? renderMarkdown(m.notes) : '<span class="ph">Notes or linktext--url</span>'; };
-    notesIn.oninput = () => { m.notes = notesIn.value; }; notesIn.onblur = () => { const n = preprocessNotes(notesIn.value); if (n !== notesIn.value) notesIn.value = n; m.notes = notesIn.value; showPrev(); };
+    notesIn.oninput = () => { m.notes = notesIn.value; later(); }; notesIn.onblur = () => { const n = preprocessNotes(notesIn.value); if (n !== notesIn.value) notesIn.value = n; m.notes = notesIn.value; showPrev(); };
     prev.onclick = (ev) => { if (ev.target.closest('a')) return; if (String(window.getSelection && window.getSelection()).length) return; ev.stopPropagation(); prev.style.display = 'none'; notesIn.style.display = ''; notesIn.focus(); };
-    const files = el('ul', { class: 'att' }); const paintFiles = () => { files.textContent = ''; if (!m.files.length) { files.append(el('span', { class: 'muted', text: 'No attachments' })); return; }
-      m.files.forEach((f, i) => { const li = el('li', {}); const meta = [f.type, typeof f.size === 'number' ? fmtBytes(f.size) : ''].filter(Boolean).join(' • '), nm = (f.name || 'attachment') + (meta ? ' (' + meta + ')' : ''); if (f.data) li.append(el('a', { href: f.data, download: f.name || 'attachment', target: '_blank', rel: 'noopener', text: nm })); else li.append(el('span', { text: nm })); const rm = el('button', { type: 'button', text: '×', title: 'Remove attachment', onclick: (ev) => { ev.stopPropagation(); m.files.splice(i, 1); paintFiles(); saveInline(); } }); li.append(rm); files.append(li); }); }; paintFiles();
-    const fileIn = el('input', { type: 'file', multiple: '', hidden: '' }); fileIn.onchange = async (ev) => { for (const f of Array.from(ev.target.files || [])) { if (f.size > 350 * 1024) { setStatus('bad', f.name + ' is over 350 KB, too big to keep in the palace.'); continue; } m.files.push({ name: f.name, type: f.type, size: f.size, data: await readFile(f) }); } ev.target.value = ''; paintFiles(); saveInline(); };
-    const add = el('label', { class: 'att-add', text: '＋ Add files' }, fileIn); for (const ev of ['click', 'pointerdown', 'pointerup']) add.addEventListener(ev, (x) => x.stopPropagation());
-    const pins = el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap' }, el('button', { type: 'button', text: c.pin ? '📍 Re-pin here' : '📍 Pin here', onclick: () => upd(c, { pin: here() }) }), c.pin ? el('button', { type: 'button', text: 'Unpin', onclick: () => upd(c, { pin: null }) }) : null, el('button', { type: 'button', text: 'Badge…', onclick: () => openBadge() }));
-    prev.style.display = 'none'; showPrev();
+    showPrev();
+    // cards linked to this one, on this board or any other
+    const rel = el('div', { class: 'rel' }); const paintRel = () => { rel.textContent = '';
+      m.related.forEach((r) => { const rc = cardOf(r.b, r.id), chip = el('span', { class: 'chip' }); const go2 = el('button', { type: 'button', class: 'tsb', text: rc ? (rc.title || '(untitled)') : 'card ' + r.id, title: boardName(r.b), onclick: (ev) => { ev.stopPropagation(); showCard(r.b, r.id); } }); const x = el('button', { type: 'button', text: '×', title: 'Unlink', onclick: (ev) => { ev.stopPropagation(); m.related = m.related.filter((q) => q !== r); paintRel(); saveInline(); } }); chip.append(go2, x); if (!rc) loadBoard(r.b).then(() => paintRel()).catch(() => {}); rel.append(chip); });
+      rel.append(el('button', { type: 'button', class: 'chip tsb', text: '＋ Link a card', onclick: (ev) => { ev.stopPropagation(); openSheet({ title: 'Link a card', filter: (cd, b) => !(b === slugHere && cd.id === c.id) && !m.related.some((q) => q.b === b && q.id === cd.id), onPick: (b, cd) => { m.related.push({ b, id: cd.id }); paintRel(); saveInline(); } }); } })); }; paintRel();
+    const place = el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap' }, pl ? el('button', { type: 'button', text: '📍 Go there', onclick: () => jumpTo(pl.x, pl.y, pl.z, 1) }) : el('span', { class: 'muted', text: 'Not placed in this world' }), pl ? el('button', { type: 'button', text: 'Remove from world', onclick: () => { removePlacement(pl); redraw(); } }) : null, el('button', { type: 'button', text: 'Badge…', onclick: () => openBadge() }));
     det.append(el('div', { class: 'grid' }, field('Title', titleIn, true), el('div', { class: 'f full pull' }, field('Platform', sel(plats, m.platform, (v) => { m.platform = v; })), field('Lane', sel(cards.stages.includes(m.stage) ? cards.stages : cards.stages.concat(m.stage), m.stage, (v) => { m.stage = v; })), field('Lineage', sel(LINEAGES, m.lineage, (v) => { m.lineage = v; }))), field('Dev Link', urlIn('dev', 'https://dev…')), field('Live Link', urlIn('live', 'https://live…')),
-      field('Tags', tagEditor(m.tagArr, () => {}), true), field('Notes', el('div', {}, notesIn, prev), true), field('Attachments', el('div', { class: 'ae' }, files, add), true)), pins, el('div', { class: 'muted', text: 'Updated ' + new Date(c.updatedAt).toLocaleString() }));
+      field('Tags', tagEditor(m.tagArr, () => later()), true), field('Notes', el('div', {}, notesIn, prev), true), field('Linked cards', rel, true)), place, el('div', { class: 'muted upd', text: 'Updated ' + new Date(c.updatedAt || Date.now()).toLocaleString() }));
     e.append(det);
-    // touch drag between lanes: hold the title row for a moment, then move
-    let hold = 0, drag = null; const startDrag = (ev) => { drag = { id: ev.pointerId }; e.classList.add('dragging'); try { e.setPointerCapture(ev.pointerId); } catch (x) {} };
-    e.querySelector('.line').addEventListener('pointerdown', (ev) => { if (ev.target.closest('button,a,input,select,textarea')) return; hold = setTimeout(() => startDrag(ev), 350); });
-    e.addEventListener('pointermove', (ev) => { if (drag) { ev.preventDefault(); const t = document.elementFromPoint(ev.clientX, ev.clientY), col = t && t.closest('.mpcol'); dCards.querySelectorAll('.mpcol.over').forEach((x) => x.classList.remove('over')); if (col) col.classList.add('over'); } else if (hold && (Math.abs(ev.movementX) + Math.abs(ev.movementY) > 6)) { clearTimeout(hold); hold = 0; } });
-    const done = (ev) => { clearTimeout(hold); hold = 0; if (!drag) return; drag = null; e.classList.remove('dragging'); const t = document.elementFromPoint(ev.clientX, ev.clientY), col = t && t.closest('.mpcol'); dCards.querySelectorAll('.mpcol.over').forEach((x) => x.classList.remove('over'));
-      if (col && col.dataset.stage) { const st = col.dataset.stage, peers = [...col.querySelectorAll('.mpcard')].filter((x) => x !== e); let before = null; for (const p of peers) { const r = p.getBoundingClientRect(); if (ev.clientY < r.top + r.height / 2) { before = cards.cards.find((x) => x.id === p.dataset.card); break; } }
-        c.stage = st; const lane = cards.cards.filter((x) => x.stage === st && x !== c).sort((a, b) => (a.pos || 0) - (b.pos || 0)); const idx = before ? lane.indexOf(before) : lane.length; lane.splice(idx, 0, c); lane.forEach((x, i) => { x.pos = i; }); c.updatedAt = Date.now(); save(); renderCards(); } };
-    e.addEventListener('pointerup', done); e.addEventListener('pointercancel', done);
+    if (view.mode === 'board') { // touch drag between lanes: hold the title row for a moment, then move
+      let hold = 0, drag = null; const startDrag = (ev) => { drag = { id: ev.pointerId }; e.classList.add('dragging'); try { e.setPointerCapture(ev.pointerId); } catch (x) {} };
+      e.querySelector('.line').addEventListener('pointerdown', (ev) => { if (ev.target.closest('button,a,input,select,textarea')) return; hold = setTimeout(() => startDrag(ev), 350); });
+      e.addEventListener('pointermove', (ev) => { if (drag) { ev.preventDefault(); const t = document.elementFromPoint(ev.clientX, ev.clientY), col = t && t.closest('.mpcol'); dCards.querySelectorAll('.mpcol.over').forEach((x) => x.classList.remove('over')); if (col) col.classList.add('over'); } else if (hold && (Math.abs(ev.movementX) + Math.abs(ev.movementY) > 6)) { clearTimeout(hold); hold = 0; } });
+      const done = (ev) => { clearTimeout(hold); hold = 0; if (!drag) return; drag = null; e.classList.remove('dragging'); const t = document.elementFromPoint(ev.clientX, ev.clientY), col = t && t.closest('.mpcol'); dCards.querySelectorAll('.mpcol.over').forEach((x) => x.classList.remove('over'));
+        if (col && col.dataset.stage) { const st = col.dataset.stage, peers = [...col.querySelectorAll('.mpcard')].filter((x) => x !== e); let before = null; for (const p of peers) { const r = p.getBoundingClientRect(); if (ev.clientY < r.top + r.height / 2) { before = cards.cards.find((x) => x.id === p.dataset.card); break; } }
+          c.stage = st; const lane = cards.cards.filter((x) => x.stage === st && x !== c).sort((a, b) => (a.pos || 0) - (b.pos || 0)); lane.splice(before ? lane.indexOf(before) : lane.length, 0, c); lane.forEach((x, i) => { if (x.pos !== i) { x.pos = i; x.updatedAt = Date.now(); mark(x); } }); c.updatedAt = Date.now(); mark(c); saveB(curBoard); redraw(); } };
+      e.addEventListener('pointerup', done); e.addEventListener('pointercancel', done);
+    }
     return e;
   }
-  function setQuery(q) { query = q; renderCards(); const s = $('#mpQ', dCards); if (s) s.value = q; }
-  function renderCards() {
-    const b = $('.body', dCards); if (!b) return; if (document.activeElement && dCards.contains(document.activeElement) && document.activeElement.id !== 'mpQ') document.activeElement.blur(); b.style.padding = '0'; b.textContent = '';
-    const q = el('input', { id: 'mpQ', type: 'search', placeholder: 'Search cards, tags…', value: query, style: 'flex:1;min-width:120px', oninput: (ev) => { query = ev.target.value.trim(); clearTimeout(q._t); q._t = setTimeout(() => { renderCards(); const n = $('#mpQ', dCards); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); } });
-    b.append(el('div', { class: 'row', style: 'padding:10px 12px 0;flex-wrap:wrap' }, el('button', { class: 'pri', type: 'button', text: '+ New card', onclick: () => newCard() }), el('button', { type: 'button', text: '+ Lane', onclick: () => { const n = (prompt('Lane name') || '').trim(); if (n && !cards.stages.includes(n)) { cards.stages.push(n); save(); renderCards(); } } }), el('button', { type: 'button', text: 'Badge…', onclick: () => openBadge() }), q, el('span', { class: 'muted', text: cards.cards.length + ' cards' })));
+  const matches = (c) => { if (!query) return true; const q = query.toLowerCase(); return [c.title, c.notes, c.platform, c.lineage, c.stage, (c.tags || []).join(' ')].join('\n').toLowerCase().includes(q); };
+
+  /* ---- the drawer: one card, or the board's lanes ---- */
+  let view = { mode: 'card', board: '', id: '' };
+  const drawHead = (b) => el('div', { class: 'row', style: 'padding:10px 12px 0;flex-wrap:wrap' }, b);
+  function redraw() { if (!dCards.classList.contains('open')) return; if (view.mode === 'board') renderBoard(); else renderCard(); }
+  async function showCard(slug, id) { try { setStatus('busy', 'Opening card…'); await loadBoard(slug); } catch (e) { setStatus('bad', 'Could not load that board: ' + (e.message || e)); return; } if (!cardOf(slug, id)) { setStatus('bad', 'That card is no longer on its board.'); return; } setCur(slug); view = { mode: 'card', board: slug, id }; closeAll(); exitLock(); dCards.classList.add('open'); renderCard(); setStatus(status.kind === 'busy' ? 'ok' : status.kind, status.kind === 'busy' ? 'Ready' : status.text); }
+  async function showBoard(slug) { try { await loadBoard(slug); } catch (e) { setStatus('bad', 'Could not load that board.'); return; } setCur(slug); view = { mode: 'board', board: slug, id: '' }; closeAll(); exitLock(); dCards.classList.add('open'); renderBoard(); }
+  function setCur(slug) { curBoard = slug; const b = boards.get(slug); if (b) cards = b.data; }
+  function renderCard() {
+    const b = $('.body', dCards); if (!b) return; b.style.padding = '0'; b.textContent = ''; const c = cardOf(view.board, view.id); if (!c) { b.append(el('div', { class: 'muted', style: 'padding:14px', text: 'That card is gone.' })); return; }
+    b.append(drawHead([el('button', { type: 'button', text: '‹ ' + boardName(view.board), title: 'Open the whole board', onclick: () => showBoard(view.board) })]), el('div', { style: 'padding:10px 12px 40px' }, cardEl(c, { open: true })));
+  }
+  function setQuery(q) { query = q; redraw(); const s = $('#mpQ', dCards); if (s) s.value = q; }
+  function renderBoard() {
+    const b = $('.body', dCards); if (!b) return; if (document.activeElement && dCards.contains(document.activeElement) && document.activeElement.id !== 'mpQ') document.activeElement.blur(); b.style.padding = '0'; b.textContent = ''; const bd = boards.get(view.board);
+    const q = el('input', { id: 'mpQ', type: 'search', placeholder: 'Search cards, tags…', value: query, style: 'flex:1;min-width:120px', oninput: (ev) => { query = ev.target.value.trim(); clearTimeout(q._t); q._t = setTimeout(() => { renderBoard(); const n = $('#mpQ', dCards); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); } });
+    b.append(drawHead([el('b', { text: boardName(view.board) }), el('button', { class: 'pri', type: 'button', text: '+ New card', onclick: () => { const c = newCardIn(view.board); coll.set(c.id, false); renderBoard(); setTimeout(() => { const t = $('[data-card="' + c.id + '"] [data-f="title"]', dCards); if (t) t.focus(); }, 80); } }), el('button', { type: 'button', text: '+ Lane', onclick: () => { const n = (prompt('Lane name') || '').trim(); if (n && !cards.stages.includes(n)) { cards.stages.push(n); bd.meta = true; saveB(view.board); renderBoard(); } } }), q, el('span', { class: 'muted', text: cards.cards.length + ' cards' })]));
     const board = el('div', { class: 'mpb' });
     for (const s of cards.stages) {
-      const lane = el('input', { class: 'lane', value: s, 'aria-label': 'Lane name', spellcheck: 'false', onchange: (ev) => { const v = ev.target.value.trim(), i = cards.stages.indexOf(s); if (!v || (v !== s && cards.stages.includes(v))) { ev.target.value = s; return; } cards.stages[i] = v; if (cards.collapsed[s] != null) { cards.collapsed[v] = cards.collapsed[s]; delete cards.collapsed[s]; } for (const c of cards.cards.concat(cards.archive)) if (c.stage === s) c.stage = v; save(); renderCards(); } });
+      const lane = el('input', { class: 'lane', value: s, 'aria-label': 'Lane name', spellcheck: 'false', onchange: (ev) => { const v = ev.target.value.trim(), i = cards.stages.indexOf(s); if (!v || (v !== s && cards.stages.includes(v))) { ev.target.value = s; return; } cards.stages[i] = v; if (cards.collapsed[s] != null) { cards.collapsed[v] = cards.collapsed[s]; delete cards.collapsed[s]; } for (const c of cards.cards.concat(cards.archive)) if (c.stage === s) { c.stage = v; c.updatedAt = Date.now(); mark(c); } bd.meta = true; saveB(view.board); renderBoard(); } });
       const inLane = cards.cards.filter((c) => c.stage === s), isEmpty = !inLane.length && cards.stages.length > 1, lc = !!cards.collapsed[s];
-      const col = el('div', { class: 'mpcol', 'data-stage': s }, el('h4', {}, el('button', { type: 'button', class: 'tw', text: lc ? '▸' : '▾', title: lc ? 'Expand lane' : 'Collapse lane', onclick: () => { cards.collapsed[s] = !lc; save(); renderCards(); } }), lane, el('span', { class: 'muted', text: String(inLane.length) }), isEmpty ? el('button', { type: 'button', text: '×', title: 'Remove empty lane', style: 'padding:0 8px', onclick: () => { cards.stages = cards.stages.filter((x) => x !== s); save(); renderCards(); } }) : null, el('button', { type: 'button', text: '+', style: 'padding:0 8px', onclick: () => newCard(s) })));
-      if (!lc) inLane.filter(matches).sort((a, b) => (a.pos || 0) - (b.pos || 0) || a.createdAt - b.createdAt).forEach((c) => col.append(cardEl(c)));
+      const col = el('div', { class: 'mpcol', 'data-stage': s }, el('h4', {}, el('button', { type: 'button', class: 'tw', text: lc ? '▸' : '▾', title: lc ? 'Expand lane' : 'Collapse lane', onclick: () => { cards.collapsed[s] = !lc; bd.meta = true; saveB(view.board); renderBoard(); } }), lane, el('span', { class: 'muted', text: String(inLane.length) }), isEmpty ? el('button', { type: 'button', text: '×', title: 'Remove empty lane', style: 'padding:0 8px', onclick: () => { cards.stages = cards.stages.filter((x) => x !== s); bd.meta = true; saveB(view.board); renderBoard(); } }) : null));
+      if (!lc) inLane.filter(matches).sort((a, b2) => (a.pos || 0) - (b2.pos || 0) || (a.createdAt || 0) - (b2.createdAt || 0)).forEach((c) => col.append(cardEl(c)));
       board.append(col);
     }
     const orphan = cards.cards.filter((c) => !cards.stages.includes(c.stage)); if (orphan.length) { const col = el('div', { class: 'mpcol' }, el('h4', {}, el('b', { text: 'Other' }))); orphan.forEach((c) => col.append(cardEl(c))); board.append(col); }
     b.append(board);
-    if (cards.archive.length) { const d = el('details', { style: 'padding:0 12px 30px' }, el('summary', { text: 'Archive (' + cards.archive.length + ')' })); cards.archive.forEach((c) => d.append(el('div', { class: 'ver' }, el('span', { text: c.title || '(untitled)' }), el('span', { class: 'row' }, el('button', { type: 'button', text: 'Restore', onclick: () => { cards.archive = cards.archive.filter((x) => x !== c); if (!cards.stages.includes(c.stage)) c.stage = cards.stages[0]; cards.cards.push(c); upd(c, {}); } }), el('button', { type: 'button', text: 'Delete', onclick: () => { if (confirm('Delete for good?')) { cards.archive = cards.archive.filter((x) => x !== c); save(); renderCards(); } } }))))); d.append(el('button', { type: 'button', text: 'Empty archive', onclick: () => { if (confirm('Delete everything in the archive?')) { cards.archive = []; save(); renderCards(); } } })); b.append(d); }
+    if (cards.archive.length) { const d = el('details', { style: 'padding:0 12px 30px' }, el('summary', { text: 'Archive (' + cards.archive.length + ')' })); cards.archive.forEach((c) => d.append(el('div', { class: 'ver' }, el('span', { text: c.title || '(untitled)' }), el('span', { class: 'row' }, el('button', { type: 'button', text: 'Restore', onclick: () => { cards.archive = cards.archive.filter((x) => x !== c); if (!cards.stages.includes(c.stage)) c.stage = cards.stages[0]; cards.cards.push(c); upd(c, {}); } }), el('button', { type: 'button', text: 'Delete', onclick: () => { if (confirm('Delete for good?')) { cards.archive = cards.archive.filter((x) => x !== c); bd.removed.add(c.id); saveB(view.board); renderBoard(); } } }))))); b.append(d); }
   }
   dCards.style.width = 'min(840px,100vw)';
 
-  /* ================= the badge: every card in the world looks the same, and the look is a setting of the palace ================= */
+  /* ---- the sheet: choose a card (to stand here, or to link) ---- */
+  function openSheet(o) {
+    const old = document.getElementById('mpSheet'); if (old) old.remove(); const open2 = new Set(); let q = '';
+    const sh = el('div', { id: 'mpSheet', class: 'mpd open', style: 'transform:none;top:auto;left:0;right:0;bottom:0;width:100%;max-height:78vh;border-radius:16px 16px 0 0;z-index:75' });
+    const body = el('div', { class: 'body' }), close = () => sh.remove();
+    sh.append(el('header', {}, el('h2', { text: o.title }), el('button', { class: 'x', type: 'button', text: '×', onclick: close })), body); document.body.append(sh); sh.addEventListener('click', (e) => e.stopPropagation()); sh.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const paint = () => {
+      body.textContent = '';
+      if (o.onNew) { const sel = el('select', {}); (index || []).forEach((i) => sel.append(el('option', Object.assign({ value: i.slug, text: i.name }, i.slug === (plc.defaultBoard || (index[0] && index[0].slug)) ? { selected: '' } : {})))); body.append(el('div', { class: 'row' }, el('button', { class: 'pri', type: 'button', text: '＋ New card', onclick: async () => { const slug = sel.value; plc.defaultBoard = slug; savePlc(); close(); await o.onNew(slug); } }), el('span', { class: 'muted', text: 'in' }), sel), el('h3', { text: 'Choose existing' })); }
+      body.append(el('input', { type: 'search', placeholder: 'Search…', value: q, oninput: (ev) => { q = ev.target.value.trim().toLowerCase(); clearTimeout(body._t); body._t = setTimeout(() => { paint(); const n = body.querySelector('input[type=search]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 200); } }));
+      const placed = o.filter ? null : null; let any = false;
+      for (const i of index || []) { const b = boards.get(i.slug); if (!b) continue; let list = b.data.cards.filter((c) => o.filter(c, i.slug)); if (q) list = list.filter((c) => (c.title + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(q)); if (!list.length) continue; any = true;
+        const isOpen = open2.has(i.slug) || !!q;
+        body.append(el('div', { class: 'ver', style: 'cursor:pointer', onclick: () => { open2.has(i.slug) ? open2.delete(i.slug) : open2.add(i.slug); paint(); } }, el('b', { text: (isOpen ? '▾ ' : '▸ ') + i.name }), el('span', { class: 'muted', text: String(list.length) })));
+        if (isOpen) list.forEach((c) => body.append(el('div', { class: 'ver', style: 'padding-left:16px;cursor:pointer', onclick: () => { close(); o.onPick(i.slug, c); } }, el('span', { style: 'flex:1;min-width:0' }, el('div', { text: c.title || '(untitled)' }), el('div', { class: 'muted', text: [c.stage, (c.tags || []).join(' ')].filter(Boolean).join(' · ') })), el('span', { class: 'chip', style: 'border:1px solid #dfe2e7;border-radius:999px;padding:3px 10px', text: o.pickLabel || 'Place' }))));
+      }
+      if (!any) body.append(el('div', { class: 'muted', style: 'padding:8px 0', text: loading ? 'Loading boards…' : (o.empty || 'No cards available.') }));
+    };
+    let loading = true; paint();
+    loadIndex().then(() => { paint(); return loadAll(paint); }).then(() => { loading = false; paint(); }).catch((e) => { loading = false; body.append(el('div', { class: 'st bad', text: 'Could not load the boards: ' + (e.message || e) })); });
+  }
+
+  /* ================= the badge: every card in the world looks the same, and the look is a setting of the world ================= */
   const BADGE_PX = 128, texCache = new Map(); let imgCache = {};
   function drawBadge(g, b) {
     g.clearRect(0, 0, BADGE_PX, BADGE_PX); g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fillStyle = '#6b7280'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke();
@@ -353,15 +474,15 @@
     g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 32, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(64, 50, 3.5, 0, Math.PI * 2); g.fill(); g.lineWidth = 7; g.beginPath(); g.moveTo(64, 63); g.lineTo(64, 80); g.stroke(); // the information icon, white outline
     return true;
   }
-  function badgeTex() { const b = cards.badge, key = b.kind + '|' + b.value; if (texCache.has(key)) return texCache.get(key); const c = document.createElement('canvas'); c.width = c.height = BADGE_PX; const ok = drawBadge(c.getContext('2d'), b), t = new THREE.CanvasTexture(c); if (ok) texCache.set(key, t); return t; }
-  function badgeDOM(size) { const c = document.createElement('canvas'); c.width = c.height = BADGE_PX; drawBadge(c.getContext('2d'), cards.badge); c.style.cssText = 'width:' + size + 'px;height:' + size + 'px'; return c; }
+  function badgeTex() { const b = plc.badge, key = b.kind + '|' + b.value; if (texCache.has(key)) return texCache.get(key); const c = document.createElement('canvas'); c.width = c.height = BADGE_PX; const ok = drawBadge(c.getContext('2d'), b), t = new THREE.CanvasTexture(c); if (ok) texCache.set(key, t); return t; }
+  function badgeDOM(size) { const c = document.createElement('canvas'); c.width = c.height = BADGE_PX; drawBadge(c.getContext('2d'), plc.badge); c.style.cssText = 'width:' + size + 'px;height:' + size + 'px'; return c; }
   function openBadge() {
-    document.querySelector('#mpBadge') && document.querySelector('#mpBadge').remove();
-    const w = el('div', { id: 'mpBadge', class: 'mpd open', style: 'transform:none;top:10%;bottom:auto;left:50%;right:auto;margin-left:calc(min(380px,92vw)/-2);width:min(380px,92vw);border-radius:14px;z-index:70;max-height:80vh;overflow:auto' });
+    const old = document.querySelector('#mpBadge'); if (old) old.remove();
+    const w = el('div', { id: 'mpBadge', class: 'mpd open', style: 'transform:none;top:10%;bottom:auto;left:50%;right:auto;margin-left:calc(min(380px,92vw)/-2);width:min(380px,92vw);border-radius:14px;z-index:80;max-height:80vh;overflow:auto' });
     const prev = el('div', { style: 'display:grid;place-items:center;padding:6px' }), paint = () => { prev.textContent = ''; prev.append(badgeDOM(72)); };
     const msg = el('div', { class: 'st', text: 'Every card in this world shows this badge.' });
-    const emo = el('input', { placeholder: '🏠  or a letter', maxlength: '4', value: cards.badge.kind === 'emoji' ? cards.badge.value : '' });
-    const set = (b) => { cards.badge = b; texCache.clear(); save(); paint(); syncMarkers(true); renderCards(); };
+    const emo = el('input', { placeholder: '🏠  or a letter', maxlength: '4', value: plc.badge.kind === 'emoji' ? plc.badge.value : '' });
+    const set = (b) => { plc.badge = b; texCache.clear(); savePlc(); paint(); syncMarkers(true); };
     const file = el('input', { type: 'file', accept: 'image/png', onchange: (ev) => { const f = ev.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { if (f.type !== 'image/png') return (msg.textContent = 'That is not a PNG.'); if (im.naturalWidth !== BADGE_PX || im.naturalHeight !== BADGE_PX) return (msg.textContent = 'The PNG must be exactly ' + BADGE_PX + ' × ' + BADGE_PX + ' px. This one is ' + im.naturalWidth + ' × ' + im.naturalHeight + '.'); if (fr.result.length > 80000) return (msg.textContent = 'That PNG is too large (keep it under about 60 KB).'); imgCache[fr.result] = im; set({ kind: 'png', value: fr.result }); msg.textContent = 'Image badge set.'; }; im.onerror = () => (msg.textContent = 'That image could not be read.'); im.src = fr.result; }; fr.readAsDataURL(f); } });
     w.append(el('header', {}, el('h2', { text: 'Card badge' }), el('button', { class: 'x', type: 'button', text: '×', onclick: () => w.remove() })),
       el('div', { class: 'body' }, prev, msg,
@@ -371,73 +492,56 @@
     paint(); document.body.append(w); w.addEventListener('click', (e) => e.stopPropagation()); w.addEventListener('pointerdown', (e) => e.stopPropagation());
   }
 
-  /* ================= pinned cards standing in the world ================= */
-  const markers = new Map(); let near = null;
-  const chip = el('div', { id: 'mpNear', role: 'button' }); document.body.append(chip);
-  chip.addEventListener('pointerdown', (e) => e.stopPropagation());
-  function openCard(c) { exitLock(); cards.cardCollapsed[c.id] = false; query = ''; renderCards(); closeAll(); dCards.classList.add('open'); setTimeout(() => { const t = $('[data-card="' + c.id + '"]', dCards); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'center', inline: 'center' }); }, 60); }
-  chip.onclick = (e) => { e.stopPropagation(); if (near) openCard(near); };
+  /* ================= cards standing in the world ================= */
+  const markers = new Map();
   function label(text) { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = 'rgba(16,14,10,.82)'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 122); g.fillStyle = '#f4efe6'; g.font = '600 44px system-ui,sans-serif'; g.textBaseline = 'middle'; let t = text || '(untitled)'; while (g.measureText(t).width > 470 && t.length > 4) t = t.slice(0, -2); if (t !== (text || '(untitled)')) t += '…'; g.fillText(t, 20, 66); return new THREE.CanvasTexture(c); }
   function syncMarkers(force) {
-    const sc = YX.three && YX.three.scene; if (!sc) return; const want = new Map(cards.cards.filter((c) => c.pin).map((c) => [c.id, c]));
+    const sc = YX.three && YX.three.scene; if (!sc) return; const want = new Map(plc.items.map((p) => [p.id, p]));
     for (const [id, m] of markers) if (!want.has(id) || force) { sc.remove(m.g); markers.delete(id); }
-    for (const [id, c] of want) {
-      const sig = c.title; let m = markers.get(id);
-      if (m && m.sig !== sig) { sc.remove(m.g); markers.delete(id); m = null; }
-      if (!m) { const g = new THREE.Group(), bd = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex(), transparent: true, depthWrite: false })), lb = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(c.title), transparent: true, depthWrite: false })); bd.scale.set(0.3, 0.3, 1); bd.userData.mpCard = id; lb.scale.set(1.2, 0.3, 1); lb.position.y = 0.3; lb.visible = false; g.add(bd, lb); sc.add(g); m = { g, bd, lb, sig }; markers.set(id, m); }
-      m.g.position.set(c.pin.x, c.pin.y, c.pin.z); m.c = c;
+    for (const [id, p] of want) {
+      const c = cardOf(p.board, p.card), ttl = c ? (c.title || '(untitled)') : '…'; let m = markers.get(id);
+      if (m && m.sig !== ttl) { sc.remove(m.g); markers.delete(id); m = null; }
+      if (!m) { const g = new THREE.Group(), bd = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex(), transparent: true, depthWrite: false })), lb = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(ttl), transparent: true, depthWrite: false })); bd.scale.set(0.3, 0.3, 1); bd.userData.mpPlace = id; lb.scale.set(1.2, 0.3, 1); lb.position.y = 0.3; lb.visible = false; g.add(bd, lb); sc.add(g); m = { g, bd, lb, sig: ttl }; markers.set(id, m); }
+      m.g.position.set(p.x, p.y, p.z); m.p = p;
     }
   }
+  async function loadPlaced() { const slugs = [...new Set(plc.items.map((p) => p.board))]; if (!slugs.length) return; try { await loadIndex(); } catch (e) {} for (const s of slugs) { try { await loadBoard(s); } catch (e) { /* offline: the badge shows without a title */ } } syncMarkers(); paintLib(); }
   const f0 = YX.onFrame;
   YX.onFrame = function (dt) {
-    if (f0) f0.apply(this, arguments);
-    if (!markers.size) { if (near) { near = null; chip.style.display = 'none'; } return; }
-    const t = performance.now() / 1000, P = W.player; let best = null, bd = 6;
-    for (const m of markers.values()) {  const d = Math.hypot(m.c.pin.x - P.x, m.c.pin.z - P.z); m.lb.visible = d < 7; if (d < bd) { bd = d; best = m.c; } }
-    if (best !== near) { near = best; chip.style.display = near ? 'block' : 'none'; if (near) chip.textContent = (near.title || '(untitled)') + ' · tap to open'; }
+    if (f0) f0.apply(this, arguments); if (!markers.size) return; const P = W.player;
+    for (const m of markers.values()) { const d = Math.hypot(m.p.x - P.x, m.p.z - P.z); m.lb.visible = d < 7; }
   };
-  // tapping a badge in the view opens its card
   function pick(px, py) { // what is under a screen point: the nearest surface, or a badge
     const cv = YX.three.renderer.domElement, r = cv.getBoundingClientRect(), v = new THREE.Vector2((px - r.left) / r.width * 2 - 1, -((py - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, YX.three.camera);
     const shown = (o) => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
-    const hits = rc.intersectObjects(YX.three.scene.children, true).filter((h) => h.distance > 0.8 && h.distance < 500 && shown(h.object) && (h.object.isSprite || (h.object.isMesh && h.object.material && h.object.material.side !== THREE.BackSide && !(Array.isArray(h.object.material)))));
+    const hits = rc.intersectObjects(YX.three.scene.children, true).filter((h) => h.distance > 0.8 && h.distance < 600 && shown(h.object) && (h.object.isSprite || (h.object.isMesh && h.object.material && h.object.material.side !== THREE.BackSide && !Array.isArray(h.object.material))));
     return { hit: hits[0] || null, ray: rc.ray };
   }
   const cvs = document.getElementById('stage');
-  if (cvs) cvs.addEventListener('click', (e) => { if (aim || document.querySelector('.mpd.open')) return; const { hit } = pick(e.clientX, e.clientY); if (hit && hit.object.userData && hit.object.userData.mpCard) { const c = cards.cards.find((x) => x.id === hit.object.userData.mpCard); if (c) openCard(c); } });
+  if (cvs) cvs.addEventListener('click', (e) => { if (document.querySelector('.mpd.open')) return; const { hit } = pick(e.clientX, e.clientY); if (hit && hit.object.userData && hit.object.userData.mpPlace) { const p = plc.items.find((x) => x.id === hit.object.userData.mpPlace); if (p) showCard(p.board, p.card); } });
 
-  /* ================= "add card": a cross to aim, double-tap to place ================= */
-  let aim = null;
-  document.head.append(el('style', { text: '#mpAim{position:fixed;left:50%;top:50%;width:88px;height:88px;margin:-44px 0 0 -44px;z-index:12;touch-action:none;filter:drop-shadow(0 0 2px #000)}#mpAim svg{width:100%;height:100%;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}#mpAimMsg{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:12;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border-radius:999px;background:rgba(20,18,12,.92);border:1px solid rgba(255,216,74,.7);color:#f4efe6;font:500 13px/1.3 system-ui;max-width:92vw}#mpAimMsg button{border:0;border-radius:999px;background:#ffd84a;color:#0a0d12;font:600 12px system-ui;padding:7px 12px}' }));
-  function startAim() {
-    if (aim) return; closeAll(); exitLock();
-    const a = el('div', { id: 'mpAim', 'aria-label': 'Double-tap the cross to place a card where it points' }); a.innerHTML = '<svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="24"/><path d="M38 6v20M38 50v20M6 38h20M50 38h20"/></svg>';
-    const m = el('div', { id: 'mpAimMsg' }, el('span', { text: 'Point the cross at it · double-tap the cross' }), el('button', { type: 'button', text: 'Cancel', onclick: () => endAim() }));
-    document.body.append(a, m); aim = { a, m }; let last = 0, lx = 0, ly = 0;
-    a.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); lx = e.clientX; ly = e.clientY; });
-    a.addEventListener('pointerup', (e) => { e.stopPropagation(); if (Math.hypot(e.clientX - lx, e.clientY - ly) > 12) { last = 0; return; } const now = performance.now(); if (now - last < 450) place(); else last = now; });
-  }
-  function endAim() { if (!aim) return; aim.a.remove(); aim.m.remove(); aim = null; }
-  function place() {
-    if (!aim) return; const r = aim.a.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, { hit, ray } = pick(x, y);
-    let p;
+  /* ================= the crosshair: double-tap it to put a card where it points ================= */
+  document.addEventListener('mp-crosshair', () => {
+    if (document.querySelector('.mpd.open') || document.getElementById('mpSheet')) return;
+    const { hit, ray } = pick(innerWidth / 2, innerHeight / 2); let p;
     if (hit && !hit.object.isSprite) { p = hit.point.clone(); if (hit.face) { const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); p.addScaledVector(n, 0.12); } }
-    else if (hit) p = hit.point.clone();
-    else { p = ray.at(8, new THREE.Vector3()); p.y = Math.max(1.2, p.y); }
-    endAim(); newCard(null, { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) }); closeAll(); exitLock(); renderCards(); dCards.classList.add('open'); setTimeout(() => { const t = $('[data-f="title"]', dCards); if (t) t.focus(); }, 300);
-  }
-  // the sentence "add card" (typed, spoken, or from the suggestions) starts it instead of going to the AI
-  const M = YX.mind, commit0 = M && M.commit; const ADD = /^\s*(please\s+)?(add|new|create|drop|place|put|make)\s+(me\s+)?(a\s+|an\s+|the\s+|one\s+)?(memory\s+)?card(\s+(here|there|anywhere|somewhere))?\s*[.!]?\s*$/i;
-  if (M && commit0) M.commit = function (text) { if (ADD.test(String(text || ''))) { startAim(); return; } return commit0.apply(this, arguments); };
-  const chips = document.getElementById('chips'), addChip = () => { if (!chips || chips.querySelector('.mpAddChip')) return; const b = el('button', { type: 'button', class: 'chip mpAddChip', text: 'Add card' }); b.addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.remove('mpHelp'); startAim(); }); const em = el('em', { text: 'cross to aim' }); b.append(' ', em); chips.insertBefore(b, chips.querySelector('.chip:not(.mpAddChip)')); };
-  if (chips) { addChip(); new MutationObserver(addChip).observe(chips, { childList: true }); }
-  YX.palace = { sync, cards: () => cards, save, startAim };
+    else p = ray.at(10, new THREE.Vector3()); // open sky: a spot in the air in front of you
+    const pt = { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) };
+    openSheet({ title: 'Put a card here', pickLabel: 'Place', empty: 'Every card is already in this world. Make a new one.', filter: (c, b) => !placedKeys().has(pkey(b, c.id)),
+      onPick: (b, c) => { addPlacement(b, c.id, pt); setStatus('ok', 'Placed “' + (c.title || 'card') + '”'); },
+      onNew: async (slug) => { try { await loadBoard(slug); } catch (e) { setStatus('bad', 'Could not open that board: ' + (e.message || e)); return; } setCur(slug); const c = newCardIn(slug); if (!c) return; addPlacement(slug, c.id, pt); view = { mode: 'card', board: slug, id: c.id }; closeAll(); exitLock(); dCards.classList.add('open'); renderCard(); setTimeout(() => { const t = $('[data-f="title"]', dCards); if (t) t.focus(); }, 300); } });
+  });
 
+  /* ================= inventory (what you built) and library (cards placed here): tap a chip, you are there ================= */
+  function jumpTo(x, y, z, r) {
+    const P = W.player; let dx = P.x - x, dz = P.z - z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const d = Math.max(5, (r || 2) * 2.2 + 3), tx = x + dx * d, tz = z + dz * d;
+    P.fly = y > 3; YX.setPose({ x: tx, y: Math.max(1.7, y + 1.7), z: tz, yaw: Math.atan2(-(x - tx), -(z - tz)), pitch: 0 }); closeAll();
+  }
   /* ================= inventory: what you have made. Tap one and you are there. ================= */
   let known = null, lastSaid = { text: '', at: 0 }, lockUntil = 0;
   const alive = (id) => { const o = W.objs.get(id); return o && !o.dead && o.type !== '__pending' ? o : null; };
   const labelOf = (o) => { const d = YX.defOf(o); return (o.name || (YX.labelOf && YX.labelOf(d)) || (d && d.label) || o.type || 'thing'); };
-  function jumpTo(x, y, z, r) {
+  function jumpToOLD(x, y, z, r) {
     const P = W.player; let dx = P.x - x, dz = P.z - z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const d = Math.max(5, (r || 2) * 2.2 + 3), tx = x + dx * d, tz = z + dz * d;
     P.fly = y > 3; YX.setPose({ x: tx, y: Math.max(1.7, y + 1.7), z: tz, yaw: Math.atan2(-(x - tx), -(z - tz)), pitch: 0 }); closeAll();
   }
@@ -447,8 +551,8 @@
     if (!ids.length) return; if (known === null) { known = new Set(ids); return; }
     const fresh = ids.filter((id) => !known.has(id)); for (const id of ids) known.add(id);
     let changed = false;
-    if (fresh.length && !applying && performance.now() > lockUntil) {
-      const now = Date.now(), said = lastSaid.text && now - lastSaid.at < 90000 ? lastSaid.text : '', top = inv[0], first = alive(fresh[0]);
+    if (fresh.length && !applying && performance.now() > lockUntil && lastSaid.text && Date.now() - lastSaid.at < 120000) { // only what you asked for: the town builds its own shop interiors as you walk by
+      const now = Date.now(), said = lastSaid.text, top = inv[0], first = alive(fresh[0]);
       if (top && now - top.t < (said ? 20000 : 3000) && (top.said || '') === said) { top.ids = top.ids.concat(fresh); top.n = top.ids.length; top.t = now; }
       else inv.unshift({ id: uid(), label: said || labelOf(first), type: labelOf(first), said, ids: fresh.slice(), n: fresh.length, t: now });
       changed = true;
@@ -459,20 +563,23 @@
   }
   setInterval(watchInventory, 800);
   for (const k of ['buildTown', 'clearWorld']) { const f = YX[k]; if (f) YX[k] = function () { lockUntil = performance.now() + 2500; const r = f.apply(this, arguments); setTimeout(() => { known = null; }, 100); return r; }; }
-  if (YX.mind) { const c1 = YX.mind.commit; YX.mind.commit = function (t) { if (!ADD.test(String(t || ''))) lastSaid = { text: String(t || '').trim().slice(0, 80), at: Date.now() }; return c1.apply(this, arguments); }; }
+  if (YX.mind) { const c1 = YX.mind.commit; YX.mind.commit = function (t) { lastSaid = { text: String(t || '').trim().slice(0, 80), at: Date.now() }; return c1.apply(this, arguments); }; }
+  const jchip = (onclick) => el('button', { type: 'button', class: 'jchip', text: 'Jump', onclick });
+  const irow = (main, sub, jump, x) => el('div', { class: 'ver' }, el('span', { style: 'flex:1;min-width:0' }, el('b', { text: main }), sub ? el('div', { class: 'muted', text: sub }) : null), jchip(jump), x || null);
   function paintInv() {
-    const box = $('#mpInv'); if (!box) return; box.textContent = '';
-    const row = (main, sub, onclick, x) => el('div', { class: 'ver', style: 'cursor:pointer' }, el('span', { style: 'flex:1;min-width:0', onclick }, el('b', { text: main }), sub ? el('div', { class: 'muted', text: sub }) : null), x || null);
-    const pinned = cards.cards.filter((c) => c.pin);
-    if (!inv.length && !pinned.length) { box.append(el('div', { class: 'muted', text: 'Things you build and cards you pin appear here. Tap one to jump to it.' })); return; }
-    for (const e of inv) box.append(row(e.label, e.type + (e.n > 1 ? ' × ' + e.n : ''), () => jumpObj(e), el('button', { type: 'button', text: '×', title: 'Remove from the list (it stays in the world)', onclick: () => { inv = inv.filter((x) => x !== e); try { localStorage.setItem(CK('inventory'), JSON.stringify(inv)); } catch (x) {} touch('inventory'); paintInv(); } })));
-    for (const c of pinned) box.append(row('📍 ' + (c.title || '(untitled)'), 'card' + (c.room ? ' · ' + c.room : ''), () => go(c)));
+    const box = $('#mpInv'); if (!box) return; box.textContent = ''; if (!inv.length) { box.append(el('div', { class: 'muted', text: 'Things you build appear here.' })); return; }
+    for (const e of inv) box.append(irow(e.label, e.type + (e.n > 1 ? ' × ' + e.n : ''), () => jumpObj(e), el('button', { type: 'button', text: '×', title: 'Remove from the list (it stays in the world)', onclick: () => { inv = inv.filter((x) => x !== e); try { localStorage.setItem(CK('inventory'), JSON.stringify(inv)); } catch (x) {} touch('inventory'); paintInv(); } })));
+  }
+  function paintLib() {
+    const box = $('#mpLib'); if (!box) return; box.textContent = ''; if (!plc.items.length) { box.append(el('div', { class: 'muted', text: 'Double-tap the crosshair to place a card.' })); return; }
+    for (const p of plc.items) { const c = cardOf(p.board, p.card); box.append(irow(c ? (c.title || '(untitled)') : 'card ' + p.card, boardName(p.board), () => jumpTo(p.x, p.y, p.z, 1), el('button', { type: 'button', text: 'Open', onclick: () => showCard(p.board, p.card) }))); }
   }
 
   /* ================= start ================= */
   loadSS(); ss._w = slug(cfg.world);
   setStatus('', ghOK() ? 'Waiting to sync…' : 'Saved on this device only. Open Config to name this world and connect GitHub.');
-  const boot = () => { if (!(W.objs && W.objs.size)) return setTimeout(boot, 400); if (ghOK()) { primeSS(); saveSS(); sync(); } syncMarkers(); };
+  const boot = () => { if (!(W.objs && W.objs.size)) return setTimeout(boot, 400); if (ghOK()) { primeSS(); saveSS(); sync(); } syncMarkers(); loadPlaced(); };
   if (document.readyState === 'complete') setTimeout(boot, 600); else window.addEventListener('load', () => setTimeout(boot, 600));
   MP.onChange(() => { syncMarkers(); });
+  YX.palace = { flush: flushBoard, status: () => status, sync, placements: () => plc, boards: () => boards, showCard, showBoard };
 })();

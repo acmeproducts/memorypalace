@@ -2,6 +2,7 @@
 'use strict';
 (function () {
   const YX = window.YX, G = YX.GEN, DEG = YX.DEG, clamp = YX.clamp, lerp = YX.lerp, smooth = YX.smooth, L = (c) => YX.lin(c);
+  const WORLD_R = 20000; YX.WORLD_R = WORLD_R; // how far the world reaches in each direction: it is meant to keep growing
   const W = (YX.world = {
     objs: new Map(), nextId: 1, shots: [], aim: null, aimPoint: [0, 0], focusId: null, grabbed: null, time: 0, group: [], people: [],
     env: { time: 15.6, weather: 'clear', flow: 0, ground: 'grass', light: 'normal', az: 0, look: 'none', gravity: 1 }, // gravity: a rule of the world kept as a setting (1 = as on Earth, 0 = none): saved, undone and spoken like the weather
@@ -53,7 +54,7 @@
     const st = YX.TEX.sand.clone(); st.needsUpdate = true; st.repeat.set(240, 240);
     // The ground is a mesh of modest squares, never two triangles three kilometres long: across a triangle that large a renderer cannot keep depth exact, and whatever lies on the earth
     // (a path, a road, a rug, the foot of a wall) then flickers against it as the camera moves. Twelve metres a square where anyone lives, a hundred beyond.
-    const groundGeom = () => { const xs = []; for (let x = -1600; x < -600; x += 100) xs.push(x); for (let x = -600; x < 600; x += 12) xs.push(x); for (let x = 600; x <= 1600; x += 100) xs.push(x);
+    const groundGeom = () => { const xs = [-20000, -10000, -5000, -3000, -2000]; for (let x = -1600; x < -600; x += 100) xs.push(x); for (let x = -600; x < 600; x += 12) xs.push(x); for (let x = 600; x <= 1600; x += 100) xs.push(x); xs.push(2000, 3000, 5000, 10000, 20000); // the world is meant to keep growing: the ground goes on for twenty kilometres each way (a few big squares out there, it is flat)
       const n = xs.length, P = new Float32Array(n * n * 3), N = new Float32Array(n * n * 3), U = new Float32Array(n * n * 2), I = new Uint32Array((n - 1) * (n - 1) * 6); let k = 0;
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = j * n + i; P[v * 3] = xs[i]; P[v * 3 + 2] = xs[j]; N[v * 3 + 1] = 1; U[v * 2] = xs[i] / 3200 + 0.5; U[v * 2 + 1] = 0.5 - xs[j] / 3200; }
       for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; I[k++] = a; I[k++] = c; I[k++] = b; I[k++] = b; I[k++] = c; I[k++] = d; }
@@ -424,7 +425,7 @@
     const nr = YX.nearestRoad(v.x + v.fx * 8, v.z + v.fz * 8); return nr ? mk(nr.r, nr.t, roadFrame(nr.r, v.x, v.z)[1], 'near', nr.dist) : null;
   };
   function blocked(x, z, r, opt) {
-    if (Math.abs(x) > 600 || Math.abs(z) > 600) return true;
+    if (Math.abs(x) > WORLD_R || Math.abs(z) > WORLD_R) return true;
     for (const o of W.objs.values()) {
       if (o.dead || o === opt.self || o.attach || o.y > 2.5) continue;
       const def = YX.defOf(o); if (!def || def.block === false) continue;
@@ -835,13 +836,26 @@
   function updatePlayer(dt) {
     const P = W.player, I = YX.input;
     if (cine.active) { YX.updateCine(dt); }
+    else if (I.fl) { // flying the way Buzz does: the stick turns and tilts the nose, the lever sets the speed, the crosshair is where the nose points
+      const GL = 0.07, sx = clamp(+I.sx || 0, -1, 1), sy = clamp(+I.sy || 0, -1, 1), thr = clamp(+I.thr || 0, 0, 1), hover = thr <= GL;
+      P.yaw -= sx * 1.75 * dt;
+      if (hover) P.pitch = clamp(P.pitch + sy * 1.1 * dt, -1.35, 1.35); // standing still: the stick looks up and down, and the view stays where you leave it
+      else P.pitch += (sy * 0.95 - P.pitch) * Math.min(1, dt * 3.2);   // moving: the nose follows the stick and comes back level when you let go
+      if ((W.tickNo = (W.tickNo || 0) + 1) % 120 === 1) { let e = 520; for (const o of W.objs.values()) { const d = Math.max(Math.abs(o.x), Math.abs(o.z)); if (d > e) e = d; } W.extent = e; }
+      const vmax = clamp((W.extent || 520) / 8, 60, 900), vmin = 4, k = Math.max(0, (thr - GL) / (1 - GL)), v = hover ? 0 : vmin * Math.pow(vmax / vmin, k); // walking pace at the bottom, fast enough to cross the whole world in a few seconds at the top
+      P.spd = (P.spd || 0) + (v - (P.spd || 0)) * Math.min(1, dt * 2.2);
+      const cp = Math.cos(P.pitch), fx = -Math.sin(P.yaw) * cp, fy = Math.sin(P.pitch), fz = -Math.cos(P.yaw) * cp;
+      P.x = clamp(P.x + fx * P.spd * dt, -WORLD_R, WORLD_R); P.z = clamp(P.z + fz * P.spd * dt, -WORLD_R, WORLD_R); P.y = clamp(P.y + fy * P.spd * dt, 1.7, 4000); P.fly = P.y > 1.75; P.vx = fx * P.spd; P.vz = fz * P.spd;
+      if (YX.insideTick) YX.insideTick(dt);
+      camera.position.set(P.x, P.y, P.z); camera.rotation.set(P.pitch, P.yaw, 0);
+    }
     else {
       if (I.tl) P.yaw += 1.9 * dt * (+I.tl || 1); if (I.tr) P.yaw -= 1.9 * dt * (+I.tr || 1); // a thumb stick gives a fraction, keys give 1
       let mx = (I.r ? (+I.r || 1) : 0) - (I.l ? (+I.l || 1) : 0), mz = (I.f ? (+I.f || 1) : 0) - (I.b ? (+I.b || 1) : 0); const ln = Math.max(1, Math.hypot(mx, mz)); mx /= ln; mz /= ln;
       if ((I.up || I.down) && !P.fly && I.up) P.fly = true;
       const sp = (P.fly ? 15 : 5.2) * (I.run ? 2.3 : 1), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
       const k = 1 - Math.exp(-12 * dt); P.vx = lerp(P.vx, (fx * mz + rx * mx) * sp, k); P.vz = lerp(P.vz, (fz * mz + rz * mx) * sp, k);
-      let nx = clamp(P.x + P.vx * dt, -520, 520), nz = clamp(P.z + P.vz * dt, -520, 520);
+      let nx = clamp(P.x + P.vx * dt, -WORLD_R, WORLD_R), nz = clamp(P.z + P.vz * dt, -WORLD_R, WORLD_R);
       P.x = nx; P.z = nz;
       if (P.fly) { P.y = clamp(P.y + ((+I.up || 0) - (+I.down || 0)) * sp * 0.7 * dt, 1.7, 400); if (P.y <= 1.701 && I.down) P.fly = false; }
       else P.y = lerp(P.y, 1.7, 1 - Math.exp(-9 * dt));
