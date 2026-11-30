@@ -9,7 +9,7 @@
   const uid = () => Math.random().toString(36).slice(2, 10);
   const slug = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   const device = (() => { try { let d = localStorage.getItem('mp.device'); if (!d) { d = 'dev-' + uid(); localStorage.setItem('mp.device', d); } return d; } catch (e) { return 'dev-' + uid(); } })();
-  const AREAS = ['world', 'inventory', 'placements'];
+  const AREAS = ['world', 'spaces', 'inventory', 'placements'];
 
   /* ================= styles and icons ================= */
   document.head.append(el('style', { text: `
@@ -100,6 +100,7 @@
   let plc = normPlc(ld('placements', null)), applying = false;
   const A = {
     world: { get: () => { const d = YX.serialize(); delete d.player; return d; }, set: (d) => { applying = true; try { YX.restore(d, { instant: true, player: false }); known = null; try { localStorage.setItem('yanchu.world.v1', JSON.stringify(YX.serialize())); } catch (e) {} } finally { applying = false; } } },
+    spaces: { get: () => (MP.spaces ? MP.spaces.idxGet() : { spaces: {}, portals: [] }), set: (d) => { if (MP.spaces) MP.spaces.idxSet(d); } },
     inventory: { get: () => inv, set: (d) => { inv = Array.isArray(d) ? d : []; try { localStorage.setItem(CK('inventory'), JSON.stringify(inv)); } catch (e) {} paintInv(); } },
     placements: { get: () => plc, set: (d) => { plc = normPlc(d); try { localStorage.setItem(CK('placements'), JSON.stringify(plc)); } catch (e) {} texCache.clear(); syncMarkers(true); loadPlaced(); paintLib(); } },
   };
@@ -128,7 +129,7 @@
         if (remote === 'same') { if (st.localAt > st.seen && cfg.gh.token) wrote += (await push(area, undefined)) ? 1 : 0; continue; }
         const ru = remote && remote.doc ? remote.doc.updatedAt || 0 : 0;
         if (remote && ru > st.seen && ru >= st.localAt) { A[area].set(remote.doc.data); st.seen = st.localAt = ru; st.hash = hashOf(A[area].get()); took++; }
-        else if (st.localAt > (remote ? ru : 0) || (!remote && A[area].get && hasContent(area))) { if (cfg.gh.token) wrote += (await push(area, remote)) ? 1 : 0; else { setStatus('bad', 'Read-only: add a GitHub token to save changes to the repo.'); busy = false; return; } }
+        else if (A[area].get() != null && (st.localAt > (remote ? ru : 0) || (!remote && A[area].get && hasContent(area)))) { if (cfg.gh.token) wrote += (await push(area, remote)) ? 1 : 0; else { setStatus('bad', 'Read-only: add a GitHub token to save changes to the repo.'); busy = false; return; } }
         else st.seen = ru;
       }
       saveSS(); const t = new Date().toLocaleTimeString(); setStatus('ok', 'Synced ' + t + (took ? ' · pulled ' + took : '') + (wrote ? ' · saved ' + wrote : ''));
@@ -136,7 +137,7 @@
     } catch (e) { setStatus('bad', 'Sync failed: ' + (e.message || e)); }
     busy = false;
   }
-  const hasContent = (area) => area === 'inventory' ? inv.length > 0 : area === 'world' ? W.objs && W.objs.size > 0 : plc.items.length > 0;
+  const hasContent = (area) => area === 'spaces' ? !!(MP.spaces && MP.spaces.count()) : area.startsWith('space-') ? A[area] && A[area].get() != null : area === 'inventory' ? inv.length > 0 : area === 'world' ? W.objs && W.objs.size > 0 : plc.items.length > 0;
   function loadSSIfNeeded() { if (!ss._w || ss._w !== slug(cfg.world)) { loadSS(); ss._w = slug(cfg.world); } }
   async function push(area, remote, forceData) {
     for (let tries = 0; tries < 4; tries++) {
@@ -169,8 +170,8 @@
     b.append(el('h3', { text: 'World' }), el('div', { class: 'row' }, el('b', { text: cfg.world || '(none yet)' }), el('span', { style: 'flex:1' }), el('button', { type: 'button', text: 'Switch world…', onclick: () => { closeAll(); openStart(); } })),
       el('div', { class: 'st', id: 'mpSync', text: status.text || 'Saved on this device only.' }), el('div', { class: 'row' }, el('button', { class: 'pri', type: 'button', text: 'Save & sync now', onclick: saveCfg }), el('button', { type: 'button', text: 'Test GitHub', onclick: testGH })));
     b.append(el('button', { type: 'button', text: 'Card badge…', style: 'margin-top:8px', onclick: () => openBadge() }));
-    b.append(el('h3', { text: 'Inventory' }), el('div', { class: 'muted', text: 'What you have built. Tap Jump to go there.' }), el('div', { id: 'mpInv' })); paintInv();
-    b.append(el('h3', { text: 'Library' }), el('div', { class: 'muted', text: 'Cards standing in this world. Tap Jump to go there.' }), el('div', { id: 'mpLib' })); paintLib(); loadPlaced();
+    b.append(el('h3', { text: 'Inventory' }), el('div', { class: 'muted', text: 'What you have built, and the portals to other spaces. Tap Jump or Enter to go there.' }), el('div', { id: 'mpInv' }), el('div', { id: 'mpPortals' })); paintInv(); if (MP.spaces) MP.spaces.paintPortals();
+    b.append(el('h3', { text: 'Library' }), el('div', { class: 'muted', text: 'Cards standing in this world. Tap Jump to go there.' }), el('div', { id: 'mpLib' }), el('div', { id: 'mpSpaces' })); paintLib(); loadPlaced(); if (MP.spaces) MP.spaces.paintSpaces();
     b.append(el('h3', { text: 'GitHub storage' }), el('div', { class: 'muted', text: 'Where this world is kept: palace/<world>/world.json, placements.json and inventory.json. Each file keeps the three versions before the current one. Last update wins.' }),
       el('div', { class: 'row' }, el('div', {}, el('label', { text: 'Owner' }), el('input', { id: 'mpOwner', value: cfg.gh.owner, placeholder: 'acmeproducts' })), el('div', {}, el('label', { text: 'Repo' }), el('input', { id: 'mpRepo', value: cfg.gh.repo, placeholder: 'stuff' })), el('div', {}, el('label', { text: 'Branch' }), el('input', { id: 'mpBranch', value: cfg.gh.branch || 'main' }))),
       el('label', { text: 'Token (fine-grained, Contents: read & write on that repo)' }), el('input', { id: 'mpTok', type: 'password', value: cfg.gh.token, autocomplete: 'off', placeholder: 'github_pat_…' }));
@@ -317,11 +318,13 @@
   window.addEventListener('pagehide', () => { for (const slug of boards.keys()) flushBoard(slug); });
 
   /* ================= where cards stand in this world (the world's own data; the cards stay on their boards) ================= */
+  const curSp = () => (MP.curSpace ? MP.curSpace() : 'root');
+  const inSpace = async (sp, then) => { sp = sp || 'root'; if (sp !== curSp() && MP.enterSpace) { await MP.enterSpace(sp); } then(); };
   function plcDefault() { return { items: [], badge: { kind: 'info', value: '' }, defaultBoard: '' }; }
   function normPlc(d) { d = d && typeof d === 'object' ? d : plcDefault(); d.items = Array.isArray(d.items) ? d.items.filter((p) => p && p.board && p.card && isFinite(p.x) && isFinite(p.y) && isFinite(p.z)) : []; if (!d.badge || !d.badge.kind) d.badge = { kind: 'info', value: '' }; d.defaultBoard = d.defaultBoard || ''; return d; }
   const savePlc = () => { try { localStorage.setItem(CK('placements'), JSON.stringify(plc)); } catch (e) {} touch('placements'); };
   const pkey = (b, id) => b + '|' + id, placedKeys = () => new Set(plc.items.map((p) => pkey(p.board, p.card))), placementOf = (b, id) => plc.items.find((p) => p.board === b && p.card === id);
-  function addPlacement(board, card, pt) { plc.items = plc.items.filter((p) => !(p.board === board && p.card === card)); plc.items.push({ id: uid(), board, card, x: pt.x, y: pt.y, z: pt.z }); savePlc(); syncMarkers(); }
+  function addPlacement(board, card, pt) { plc.items = plc.items.filter((p) => !(p.board === board && p.card === card)); plc.items.push({ id: uid(), s: curSp(), board, card, x: pt.x, y: pt.y, z: pt.z }); savePlc(); syncMarkers(); }
   function removePlacement(p) { plc.items = plc.items.filter((x) => x !== p); savePlc(); syncMarkers(); paintLib(); }
 
   /* ---- cards: state and helpers ---- */
@@ -496,7 +499,7 @@
   const markers = new Map();
   function label(text) { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = 'rgba(16,14,10,.82)'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 122); g.fillStyle = '#f4efe6'; g.font = '600 44px system-ui,sans-serif'; g.textBaseline = 'middle'; let t = text || '(untitled)'; while (g.measureText(t).width > 470 && t.length > 4) t = t.slice(0, -2); if (t !== (text || '(untitled)')) t += '…'; g.fillText(t, 20, 66); return new THREE.CanvasTexture(c); }
   function syncMarkers(force) {
-    const sc = YX.three && YX.three.scene; if (!sc) return; const want = new Map(plc.items.map((p) => [p.id, p]));
+    const sc = YX.three && YX.three.scene; if (!sc) return; const want = new Map(plc.items.filter((p) => (p.s || 'root') === curSp()).map((p) => [p.id, p]));
     for (const [id, m] of markers) if (!want.has(id) || force) { sc.remove(m.g); markers.delete(id); }
     for (const [id, p] of want) {
       const c = cardOf(p.board, p.card), ttl = c ? (c.title || '(untitled)') : '…'; let m = markers.get(id);
@@ -548,7 +551,7 @@
     const P = W.player; let dx = P.x - x, dz = P.z - z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const d = Math.max(5, (r || 2) * 2.2 + 3), tx = x + dx * d, tz = z + dz * d;
     P.fly = y > 3; YX.setPose({ x: tx, y: Math.max(1.7, y + 1.7), z: tz, yaw: Math.atan2(-(x - tx), -(z - tz)), pitch: 0 }); closeAll();
   }
-  function jumpObj(e) { const id = (e.ids || []).find(alive), o = id && alive(id); if (!o) { setStatus('bad', 'That is gone from the world.'); return; } jumpTo(o.x, o.y, o.z, o.fr); }
+  async function jumpObj(e) { if ((e.s || 'root') !== curSp() && MP.enterSpace) await MP.enterSpace(e.s); const id = (e.ids || []).find(alive), o = id && alive(id); if (!o) { setStatus('bad', 'That is gone from the world.'); return; } jumpTo(o.x, o.y, o.z, o.fr); }
   function watchInventory() {
     const ids = []; for (const o of W.objs.values()) if (!o.dead && o.type !== '__pending') ids.push(o.id);
     if (!ids.length) return; if (known === null) { known = new Set(ids); return; }
@@ -557,10 +560,10 @@
     if (fresh.length && !applying && performance.now() > lockUntil && lastSaid.text && Date.now() - lastSaid.at < 120000) { // only what you asked for: the town builds its own shop interiors as you walk by
       const now = Date.now(), said = lastSaid.text, top = inv[0], first = alive(fresh[0]);
       if (top && now - top.t < (said ? 20000 : 3000) && (top.said || '') === said) { top.ids = top.ids.concat(fresh); top.n = top.ids.length; top.t = now; }
-      else inv.unshift({ id: uid(), label: said || labelOf(first), type: labelOf(first), said, ids: fresh.slice(), n: fresh.length, t: now });
+      else inv.unshift({ id: uid(), s: curSp(), label: said || labelOf(first), type: labelOf(first), said, ids: fresh.slice(), n: fresh.length, t: now });
       changed = true;
     }
-    const before = inv.length; for (const e of inv) { const n = e.ids.filter(alive); if (n.length !== e.ids.length) { e.ids = n; e.n = n.length; changed = true; } } inv = inv.filter((e) => e.ids.length); if (inv.length !== before) changed = true;
+    const before = inv.length; for (const e of inv) { if ((e.s || 'root') !== curSp()) continue; const n = e.ids.filter(alive); if (n.length !== e.ids.length) { e.ids = n; e.n = n.length; changed = true; } } inv = inv.filter((e) => e.ids.length || (e.s || 'root') !== curSp()); if (inv.length !== before) changed = true;
     if (inv.length > 200) { inv.length = 200; changed = true; }
     if (changed) { try { localStorage.setItem(CK('inventory'), JSON.stringify(inv)); } catch (e) {} touch('inventory'); paintInv(); }
   }
@@ -575,7 +578,7 @@
   }
   function paintLib() {
     const box = $('#mpLib'); if (!box) return; box.textContent = ''; if (!plc.items.length) { box.append(el('div', { class: 'muted', text: 'Double-tap the crosshair to place a card.' })); return; }
-    for (const p of plc.items) { const c = cardOf(p.board, p.card); box.append(irow(c ? (c.title || '(untitled)') : 'card ' + p.card, boardName(p.board), () => jumpTo(p.x, p.y, p.z, 1), el('button', { type: 'button', text: 'Open', onclick: () => showCard(p.board, p.card) }))); }
+    for (const p of plc.items) { const c = cardOf(p.board, p.card); box.append(irow(c ? (c.title || '(untitled)') : 'card ' + p.card, boardName(p.board), () => inSpace(p.s, () => jumpTo(p.x, p.y, p.z, 1)), el('button', { type: 'button', text: 'Open', onclick: () => showCard(p.board, p.card) }))); }
   }
 
   /* ================= worlds: pick one (or make one) when the app opens ================= */
@@ -589,13 +592,15 @@
   async function enterWorld(name) {
     name = String(name || '').trim(); const nw = slug(name); if (!nw) return; const old = slug(cfg.world);
     if (old === nw) { setStatus(status.kind, status.text); return; }
+    if (MP.spaces) { try { await MP.spaces.toRoot(); } catch (e) {} }
     if (old) { try { if (ghOK()) await sync(); } catch (e) {} try { localStorage.setItem(CK('world'), JSON.stringify(A.world.get())); } catch (e) {} } // the world we leave is kept, here and in the repo
     cfg.world = name; MP.save(); rememberWorld(name); loadSS(); ss._w = nw;
     plc = normPlc(ld('placements', null)); inv = ld('inventory', []); if (!Array.isArray(inv)) inv = [];
     const mine = ld('world', null); applying = true;
     try { if (mine && Array.isArray(mine.objs) && mine.objs.length) YX.restore(mine, { instant: true, player: false }); else { YX.clearWorld(); YX.buildTown(); } } finally { applying = false; }
     known = null; primeSS(); saveSS(); syncMarkers(true);
-    if (ghOK()) await sync(); loadPlaced(); paintLib(); paintInv();
+    if (MP.spaces) MP.spaces.onWorldChanged();
+    if (ghOK()) await sync(); if (MP.spaces) MP.spaces.afterSync(); loadPlaced(); paintLib(); paintInv();
   }
   function openStart() {
     const old = document.getElementById('mpStart'); if (old) old.remove();
@@ -628,5 +633,12 @@
   const boot = () => { if (!(W.objs && W.objs.size)) return setTimeout(boot, 400); if (ghOK()) { primeSS(); saveSS(); sync(); } syncMarkers(); loadPlaced(); openStart(); };
   if (document.readyState === 'complete') setTimeout(boot, 600); else window.addEventListener('load', () => setTimeout(boot, 600));
   MP.onChange(() => { syncMarkers(); });
+  /* what spaces.js (portals and the spaces behind them) needs from here */
+  const ghDeleteArea = async (area) => { try { const r = await ghGet(area, true); if (r && r.sha) await fetch(ghURL(pathOf(area)), { method: 'DELETE', headers: Object.assign({ 'Content-Type': 'application/json' }, ghHdr()), body: JSON.stringify({ message: 'palace: delete ' + area, sha: r.sha, branch: cfg.gh.branch || 'main' }) }); delete etags[pathOf(area)]; } catch (e) { /* nothing there, or offline */ } };
+  const registerArea = (name, h) => { A[name] = h; if (!AREAS.includes(name)) AREAS.push(name); ss[name] = ss[name] || { seen: 0, localAt: 0, hash: '' }; if (!ss[name].hash) { const g = h.get(); ss[name].hash = g == null ? '' : hashOf(g); } };
+  const unregisterArea = (name) => { delete A[name]; const i = AREAS.indexOf(name); if (i >= 0) AREAS.splice(i, 1); try { localStorage.removeItem(CK(name)); } catch (e) {} delete ss[name]; saveSS(); };
+  const applyDoc = (d) => { applying = true; try { if (d && Array.isArray(d.objs)) YX.restore(d, { instant: true, player: false }); else { YX.clearWorld(true); YX.setEnv({ time: 15.5, weather: 'clear', ground: 'grass', light: 'normal', sky: 'open', ceiling: 60 }, { instant: true }); } known = null; } finally { applying = false; } lockUntil = performance.now() + 2500; };
+  MP.refreshMarkers = () => { syncMarkers(true); paintLib(); };
+  MP.api = { el, uid, slug, CK, ld, A, AREAS, touch, setStatus, closeAll, exitLock, applyDoc, registerArea, unregisterArea, ghDeleteArea, ghOK, quiet: (ms) => { lockUntil = performance.now() + (ms || 2500); known = null; }, ss: () => ss, hashOf, saveSS, sync, status: () => status, jumpTo, openSheetBase: drawer, curBoardPick: () => null };
   YX.palace = { markers: () => markers.size, flush: flushBoard, status: () => status, sync, placements: () => plc, boards: () => boards, showCard, showBoard };
 })();

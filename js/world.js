@@ -5,14 +5,14 @@
   const WORLD_R = 20000; YX.WORLD_R = WORLD_R; // how far the world reaches in each direction: it is meant to keep growing
   const W = (YX.world = {
     objs: new Map(), nextId: 1, shots: [], aim: null, aimPoint: [0, 0], focusId: null, grabbed: null, time: 0, group: [], people: [],
-    env: { time: 15.6, weather: 'clear', flow: 0, ground: 'grass', light: 'normal', az: 0, look: 'none', gravity: 1 }, // gravity: a rule of the world kept as a setting (1 = as on Earth, 0 = none): saved, undone and spoken like the weather
+    env: { time: 15.6, weather: 'clear', flow: 0, ground: 'grass', light: 'normal', az: 0, look: 'none', gravity: 1, sky: 'open', ceiling: 60 }, // gravity: a rule of the world kept as a setting (1 = as on Earth, 0 = none): saved, undone and spoken like the weather
     player: { x: 20, y: 1.7, z: -6.4, yaw: Math.PI, pitch: -0.02, vx: 0, vz: 0, fly: false, lens: 0 },
   });
   YX.custom = {};
   YX.input = { f: 0, b: 0, l: 0, r: 0, up: 0, down: 0, run: 0, tl: 0, tr: 0 };
   YX.sfx = YX.sfx || function () {};
   YX.onChange = YX.onChange || function () {};
-  let renderer, scene, camera, sun, hemi, amb, sky, stars, moon, ground, hills, rain, snow, aimBox, clayMat, patches = null;
+  let renderer, scene, camera, sun, hemi, amb, sky, stars, moon, ground, hills, rain, snow, aimBox, clayMat, patches = null, ceil = null, caveLight = null;
   const lightPool = [];
   const cur = { time: 15.6, cloud: 0, rain: 0, snow: 0, fog: 0, gcol: L('#6fa35a').slice(), night: 0 };
   let clay = false, quality = 'high', roadsCache = null, dirtyTimer = null;
@@ -118,6 +118,8 @@
     if (patch.weather != null && WEATHERS[String(patch.weather).toLowerCase()]) { E.weather = String(patch.weather).toLowerCase(); out.push(YX.T('天气 ', 'Weather: ') + YX.wxName(E.weather)); }
     if (patch.gravity != null) { const g = typeof patch.gravity === 'string' ? { none: 0, zero: 0, off: 0, moon: 0.17, low: 0.17, normal: 1, earth: 1, on: 1, heavy: 2 }[patch.gravity.toLowerCase()] : +patch.gravity; if (g != null && isFinite(g)) { E.gravity = clamp(g, 0, 3); out.push(E.gravity === 0 ? YX.T('重力关掉了：抬起来的东西会停在空中', 'Gravity is off: what you lift stays in the air') : E.gravity === 1 ? YX.T('重力恢复正常', 'Gravity is back to normal') : YX.T('重力 ×', 'Gravity ×') + E.gravity); } }
     if (patch.flow != null) { E.flow = clamp(+patch.flow || 0, 0, 60); out.push(E.flow ? YX.T('时间开始流动', 'Time is flowing') : YX.T('时间静止', 'Time stopped')); }
+    if (patch.sky != null && ['open', 'cave', 'space'].includes(String(patch.sky).toLowerCase())) { E.sky = String(patch.sky).toLowerCase(); out.push(YX.T('天空 ', 'Sky: ') + E.sky); }
+    if (patch.ceiling != null && isFinite(+patch.ceiling)) { E.ceiling = clamp(+patch.ceiling, 8, 400); }
     if (patch.ground != null && GROUNDS[String(patch.ground).toLowerCase()]) { E.ground = String(patch.ground).toLowerCase(); out.push(YX.T('地面 ', 'Ground: ') + E.ground); }
     if (patch.light != null && ['soft', 'normal', 'hard'].includes(String(patch.light))) { E.light = String(patch.light); out.push(YX.T('光线 ' + ({ soft: '柔和', normal: '自然', hard: '硬朗' })[E.light], E.light.charAt(0).toUpperCase() + E.light.slice(1) + ' light')); }
     if (patch.look != null && LOOKS[String(patch.look).toLowerCase()] != null) { E.look = String(patch.look).toLowerCase(); renderer.domElement.style.filter = LOOKS[E.look]; out.push(YX.T('影调 ', 'Look: ') + E.look); }
@@ -154,10 +156,14 @@
     zen = mix3(zen, greyZ, c * 0.85); hor = mix3(hor, greyH, Math.max(c * 0.8, cur.fog * 0.9));
     const soft = E.light === 'soft' ? 1 : E.light === 'hard' ? -1 : 0;
     let sunI = (0.3 * wN + 1.0 * wG + 1.25 * wD) * (1 - 0.68 * c) * (1 - 0.35 * soft), hemiI = (0.3 * wN + 0.5 * wG + 0.62 * wD) * (1 - 0.15 * c) * (1 + 0.38 * soft);
+    const SK = E.sky || 'open';
+    if (SK === 'cave') { zen = L('#06080c'); hor = L('#0e1118'); hs = L('#7283a3'); hg = L('#2a2620'); sunI = 0; hemiI = 0.34; }
+    else if (SK === 'space') { zen = L('#000003'); hor = L('#000004'); hemiI = 0.18; sunI = 1.15; sc = [1, 0.96, 0.9]; }
     const U = sky.material.uniforms;
     U.top.value.setRGB(zen[0], zen[1], zen[2]); U.hor.value.setRGB(hor[0], hor[1], hor[2]); U.bot.value.setRGB(hor[0] * 0.55, hor[1] * 0.55, hor[2] * 0.6);
     U.sunDir.value.copy(sunDir); const sv = (1 - c) * (1 - cur.fog) * smooth(-0.08, 0.05, e); U.sunCol.value.setRGB(sc[0] * sv, sc[1] * sv, sc[2] * sv);
     scene.fog.color.setRGB(hor[0], hor[1], hor[2]); scene.fog.density = 0.0021 + cur.fog * 0.024 + cur.rain * 0.003 + cur.snow * 0.005;
+    if (SK === 'cave') scene.fog.density = 0.0085; else if (SK === 'space') scene.fog.density = 0;
     const day = e > -0.05, ld = day ? sunDir : new THREE.Vector3(-sunDir.x * 0.6, Math.max(0.4, -sunDir.y), -sunDir.z * 0.6 + 0.3).normalize();
     sun.intensity = sunI * (day ? smooth(-0.05, 0.12, e) : smooth(0.05, 0.3, -e)); sun.color.setRGB(sc[0], sc[1], sc[2]);
     const P = W.player, tx = Math.round(P.x / 6) * 6, tz = Math.round(P.z / 6) * 6;
@@ -166,12 +172,16 @@
     cur.night = 1 - smooth(-0.14, 0.2, e);
     const glow = Math.max(cur.night, c * 0.35 * (1 - wN) + cur.fog * 0.3);
     if (Math.abs(glow - YX.glowLevel) > 0.01) YX.setGlow(glow);
-    stars.material.opacity = wN * (1 - c) * 0.9; stars.position.copy(camera.position);
+    stars.material.opacity = SK === 'space' ? 1 : SK === 'cave' ? 0 : wN * (1 - c) * 0.9; stars.position.copy(camera.position);
     sky.position.copy(camera.position);
-    moon.position.set(camera.position.x - sunDir.x * 1100, camera.position.y + Math.max(120, -sunDir.y * 1100), camera.position.z - sunDir.z * 1100 + 300); moon.material.opacity = wN * (1 - c * 0.8);
+    moon.position.set(camera.position.x - sunDir.x * 1100, camera.position.y + Math.max(120, -sunDir.y * 1100), camera.position.z - sunDir.z * 1100 + 300); moon.material.opacity = SK === 'open' ? wN * (1 - c * 0.8) : 0;
     ground.material.color.setRGB(cur.gcol[0], cur.gcol[1], cur.gcol[2]); if (patches) patches.value = W.env.ground === 'grass' ? Math.max(0, 1 - cur.snow * 1.6) : 0;
     const wantSand = E.ground === 'sand' || E.ground === 'dirt'; if ((ground.material.map === ground.userData.st) !== wantSand) { ground.material.map = wantSand ? ground.userData.st : ground.userData.gt; ground.material.needsUpdate = true; }
     hills.material.color.setRGB(0.6 + cur.gcol[0] * 1.6, 0.6 + cur.gcol[1] * 1.2, 0.6 + cur.gcol[2] * 1.6);
+    hills.visible = SK === 'open'; ground.visible = SK !== 'space';
+    if (!ceil) { ceil = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 1, metalness: 0, side: THREE.DoubleSide })); ceil.rotation.x = Math.PI / 2; scene.add(ceil); caveLight = new THREE.PointLight(0xffdcaa, 0, 95, 1.5); scene.add(caveLight); }
+    ceil.visible = SK === 'cave'; if (ceil.visible) ceil.position.set(camera.position.x, E.ceiling || 60, camera.position.z);
+    caveLight.intensity = SK === 'cave' ? 1.3 : 0; caveLight.position.set(camera.position.x, camera.position.y + 0.6, camera.position.z);
     // particles
     const cp = camera.position, t = W.time;
     W.shelter = (W.shelter || 0) + (((YX.insideOf && YX.insideOf()) ? 1 : 0) - (W.shelter || 0)) * 0.08; const dry = 1 - W.shelter; // indoors it does not rain or snow on you
@@ -296,7 +306,8 @@
     if (o.type === 'road') roadsCache = null;
     YX.markDirty();
   };
-  YX.clearWorld = function () { for (const o of Array.from(W.objs.values())) YX.removeObj(o); W.aim = null; W.focusId = null; roadsCache = null; };
+  YX.clearWorld = function (force) { for (const o of Array.from(W.objs.values())) if (force || !o.keep) YX.removeObj(o); // a portal's object stays unless it is removed on purpose
+    W.aim = null; W.focusId = null; roadsCache = null; };
 
   /* ---------- attach ---------- */
   function anchorLocal(p, name) {
@@ -426,7 +437,7 @@
     const nr = YX.nearestRoad(v.x + v.fx * 8, v.z + v.fz * 8); return nr ? mk(nr.r, nr.t, roadFrame(nr.r, v.x, v.z)[1], 'near', nr.dist) : null;
   };
   function blocked(x, z, r, opt) {
-    if (Math.abs(x) > WORLD_R || Math.abs(z) > WORLD_R) return true;
+    if (Math.abs(x) > (W.bound || WORLD_R) || Math.abs(z) > (W.bound || WORLD_R)) return true;
     for (const o of W.objs.values()) {
       if (o.dead || o === opt.self || o.attach || o.y > 2.5) continue;
       const def = YX.defOf(o); if (!def || def.block === false) continue;
@@ -842,7 +853,7 @@
       P.yaw -= sx * 1.75 * dt; P.pitch = clamp(P.pitch + sy * 1.1 * dt, -1.35, 1.35);
       const v = mv > 0 ? mv * 7 : mv * 3.5; P.spd = (P.spd || 0) + (v - (P.spd || 0)) * Math.min(1, dt * 6);
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
-      P.x = clamp(P.x + fx * P.spd * dt, -WORLD_R, WORLD_R); P.z = clamp(P.z + fz * P.spd * dt, -WORLD_R, WORLD_R); P.vx = fx * P.spd; P.vz = fz * P.spd;
+      P.x = clamp(P.x + fx * P.spd * dt, -(W.bound || WORLD_R), (W.bound || WORLD_R)); P.z = clamp(P.z + fz * P.spd * dt, -(W.bound || WORLD_R), (W.bound || WORLD_R)); P.vx = fx * P.spd; P.vz = fz * P.spd;
       P.y = lerp(P.y, 1.7, 1 - Math.exp(-4 * dt)); P.fly = P.y > 1.75; bobT += dt * Math.abs(P.spd) * 1.5;
       if (YX.insideTick) YX.insideTick(dt);
       camera.position.set(P.x, P.y + Math.sin(bobT) * 0.035 * Math.min(1, Math.abs(P.spd) / 4), P.z); camera.rotation.set(P.pitch, P.yaw, 0);
@@ -856,7 +867,7 @@
       const vmax = clamp((W.extent || 520) / 8, 60, 900), vmin = 4, k = Math.max(0, (thr - GL) / (1 - GL)), v = hover ? 0 : vmin * Math.pow(vmax / vmin, k); // walking pace at the bottom, fast enough to cross the whole world in a few seconds at the top
       P.spd = (P.spd || 0) + (v - (P.spd || 0)) * Math.min(1, dt * 2.2);
       const cp = Math.cos(P.pitch), fx = -Math.sin(P.yaw) * cp, fy = Math.sin(P.pitch), fz = -Math.cos(P.yaw) * cp;
-      P.x = clamp(P.x + fx * P.spd * dt, -WORLD_R, WORLD_R); P.z = clamp(P.z + fz * P.spd * dt, -WORLD_R, WORLD_R); P.y = clamp(P.y + fy * P.spd * dt, 1.7, 4000); P.fly = P.y > 1.75; P.vx = fx * P.spd; P.vz = fz * P.spd;
+      P.x = clamp(P.x + fx * P.spd * dt, -(W.bound || WORLD_R), (W.bound || WORLD_R)); P.z = clamp(P.z + fz * P.spd * dt, -(W.bound || WORLD_R), (W.bound || WORLD_R)); P.y = clamp(P.y + fy * P.spd * dt, 1.7, 4000); P.fly = P.y > 1.75; P.vx = fx * P.spd; P.vz = fz * P.spd;
       if (YX.insideTick) YX.insideTick(dt);
       camera.position.set(P.x, P.y, P.z); camera.rotation.set(P.pitch, P.yaw, 0);
     }
@@ -866,7 +877,7 @@
       if ((I.up || I.down) && !P.fly && I.up) P.fly = true;
       const sp = (P.fly ? 15 : 5.2) * (I.run ? 2.3 : 1), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
       const k = 1 - Math.exp(-12 * dt); P.vx = lerp(P.vx, (fx * mz + rx * mx) * sp, k); P.vz = lerp(P.vz, (fz * mz + rz * mx) * sp, k);
-      let nx = clamp(P.x + P.vx * dt, -WORLD_R, WORLD_R), nz = clamp(P.z + P.vz * dt, -WORLD_R, WORLD_R);
+      let nx = clamp(P.x + P.vx * dt, -(W.bound || WORLD_R), (W.bound || WORLD_R)), nz = clamp(P.z + P.vz * dt, -(W.bound || WORLD_R), (W.bound || WORLD_R));
       P.x = nx; P.z = nz;
       if (P.fly) { P.y = clamp(P.y + ((+I.up || 0) - (+I.down || 0)) * sp * 0.7 * dt, 1.7, 400); if (P.y <= 1.701 && I.down) P.fly = false; }
       else P.y = lerp(P.y, 1.7, 1 - Math.exp(-9 * dt));
@@ -1175,7 +1186,7 @@
     }
     for (const o of W.objs.values()) { if (o.attach) { placeOnParent(o); syncHolder(o); } YX.initMotion(o); }
     W.nextId = Math.max(W.nextId, data.nextId || 1);
-    if (data.env) { Object.assign(W.env, data.env); renderer.domElement.style.filter = LOOKS[W.env.look] || ''; YX.setEnv({}, { instant: !!opt.instant }); }
+    if (data.env) { Object.assign(W.env, { sky: 'open', ceiling: 60 }, data.env); renderer.domElement.style.filter = LOOKS[W.env.look] || ''; YX.setEnv({}, { instant: !!opt.instant }); }
     if (Array.isArray(data.shots)) W.shots = JSON.parse(JSON.stringify(data.shots));
     if (data.player && opt.player) Object.assign(W.player, data.player, { vx: 0, vz: 0 });
     YX.recomputeRoads();

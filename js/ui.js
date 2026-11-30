@@ -50,7 +50,7 @@
   let townHint = false;
   const title = { on: false, home: null, env: null, timer: 0, t2: 0, envT: 0, i: -1 };
   const snap = () => { const d = YX.serialize(); if (title.on && title.home) { const h = title.home; d.player = { x: h.x, y: h.y, z: h.z, yaw: h.yaw, pitch: h.pitch, fly: h.fly, lens: h.lens || 0 }; Object.assign(d.env, title.env); } return d; }; // the title card borrows the camera and the sky: what is kept is the player's own
-  YX.onChange = function () { if (title.on) return; try { localStorage.setItem(KEY, JSON.stringify(YX.serialize())); } catch (e) {} };
+  YX.onChange = function () { if (title.on || YX.noAutosave) return; try { localStorage.setItem(KEY, JSON.stringify(YX.serialize())); } catch (e) {} };
   function boot(hot) {
     try { YX.initWorld(canvas); } catch (e) { console.error(e); return fatal(T('这台设备没法启动 3D 渲染（WebGL 不可用）。', '3D rendering could not start on this device (WebGL is unavailable).')); }
     let ok = false; const saved = hot && hot.world ? hot.world : loadSaved();
