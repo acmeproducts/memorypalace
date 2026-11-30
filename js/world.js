@@ -2,17 +2,45 @@
 'use strict';
 (function () {
   const YX = window.YX, G = YX.GEN, DEG = YX.DEG, clamp = YX.clamp, lerp = YX.lerp, smooth = YX.smooth, L = (c) => YX.lin(c);
+  /* ---- an atmosphere is described, not picked from a list: any sky, any roof, any light. The numbers below are all optional; the AI writes them from words. ---- */
+  const AT_HEX = (v) => { v = String(v == null ? '' : v).trim(); if (/^#[0-9a-f]{6}$/i.test(v)) return v.toLowerCase(); const m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(v); return m ? ('#' + m[1] + m[1] + m[2] + m[2] + m[3] + m[3]).toLowerCase() : null; };
+  const AT_N = (v, lo, hi, d) => (isFinite(+v) && v !== null && v !== '' ? Math.max(lo, Math.min(hi, +v)) : d);
+  function cleanAtmo(a) {
+    if (!a || typeof a !== 'object') return null; const o = {}, h = AT_HEX;
+    if (h(a.zenith)) o.zenith = h(a.zenith); if (h(a.horizon)) o.horizon = h(a.horizon); if (a.stars != null) o.stars = AT_N(a.stars, 0, 1, 0); if (h(a.starColor)) o.starColor = h(a.starColor);
+    if (a.sun === null || a.sun === false || (a.sun && a.sun.off)) o.sun = { off: true }; else if (a.sun && typeof a.sun === 'object') { o.sun = {}; if (h(a.sun.color)) o.sun.color = h(a.sun.color); if (a.sun.intensity != null) o.sun.intensity = AT_N(a.sun.intensity, 0, 2.5, 1); if (a.sun.elevation != null) o.sun.elevation = AT_N(a.sun.elevation, -1, 1, 0.5); if (a.sun.azimuth != null) o.sun.azimuth = AT_N(a.sun.azimuth, 0, 360, 0); }
+    if (Array.isArray(a.moons)) o.moons = a.moons.slice(0, 4).map((m) => ({ color: h(m && m.color) || '#f3f0df', size: AT_N(m && m.size, 0.2, 4, 1), azimuth: AT_N(m && m.azimuth, 0, 360, 0), elevation: AT_N(m && m.elevation, 5, 85, 35) }));
+    if (a.fog && typeof a.fog === 'object') { o.fog = {}; if (h(a.fog.color)) o.fog.color = h(a.fog.color); if (a.fog.density != null) o.fog.density = AT_N(a.fog.density, 0, 0.05, 0.003); }
+    if (a.ambient && typeof a.ambient === 'object') { o.ambient = {}; if (h(a.ambient.sky)) o.ambient.sky = h(a.ambient.sky); if (h(a.ambient.ground)) o.ambient.ground = h(a.ambient.ground); if (a.ambient.intensity != null) o.ambient.intensity = AT_N(a.ambient.intensity, 0, 1.5, 0.5); }
+    if (a.ceiling && typeof a.ceiling === 'object') o.ceiling = { height: AT_N(a.ceiling.height, 8, 400, 60), color: h(a.ceiling.color) || '#15171c', glow: AT_N(a.ceiling.glow, 0, 1, 0) };
+    if (a.ground && typeof a.ground === 'object') { o.ground = {}; if (h(a.ground.color)) o.ground.color = h(a.ground.color); if (a.ground.visible === false) o.ground.visible = false; }
+    if (a.light && typeof a.light === 'object') o.light = { color: h(a.light.color) || '#ffdcaa', intensity: AT_N(a.light.intensity, 0, 3, 1.2), radius: AT_N(a.light.radius, 10, 300, 90) };
+    if (a.hills === false) o.hills = false;
+    return Object.keys(o).length ? o : null;
+  }
+  const AT_PRESETS = [
+    { id: 'day', name: 'Clear day', desc: 'A clear blue daytime sky with a warm sun.', atmo: null },
+    { id: 'dusk', name: 'Golden dusk', desc: 'A golden dusk: deep blue overhead, orange glow at the horizon, a low sun, a few early stars.', atmo: { zenith: '#2b2a5a', horizon: '#ff9a5a', sun: { color: '#ffb070', intensity: 0.8, elevation: 0.08, azimuth: 240 }, stars: 0.25, fog: { color: '#d98a5c', density: 0.003 } } },
+    { id: 'night', name: 'Starry night', desc: 'A clear starry night with a bright full moon and cold blue light.', atmo: { zenith: '#030616', horizon: '#0d1530', sun: { off: true }, stars: 1, moons: [{ color: '#f3f0df', size: 1, azimuth: 150, elevation: 38 }], ambient: { sky: '#5b6fa8', ground: '#1a2030', intensity: 0.4 } } },
+    { id: 'cavern', name: 'Cavern', desc: 'A vast cavern: a high rock ceiling overhead, dim cool light, a dark rock floor, a lamp that goes with you.', atmo: { zenith: '#06080c', horizon: '#0e1118', stars: 0, sun: { off: true }, ambient: { sky: '#7283a3', ground: '#2a2620', intensity: 0.34 }, fog: { color: '#0e1118', density: 0.0085 }, ceiling: { height: 70, color: '#15171c', glow: 0 }, light: { color: '#ffdcaa', intensity: 1.3, radius: 95 }, ground: { color: '#3a3732' }, hills: false } },
+    { id: 'space', name: 'Deep space', desc: 'Outer space: black sky full of stars, one hard white sun, no ground below you.', atmo: { zenith: '#000003', horizon: '#000004', stars: 1, sun: { color: '#fff6e8', intensity: 1.15, elevation: 0.5, azimuth: 40 }, ambient: { intensity: 0.18 }, fog: { density: 0 }, ground: { visible: false }, hills: false } },
+    { id: 'alien', name: 'Alien dusk', desc: 'A violet sky with two pale moons, drifting green haze and a few stars.', atmo: { zenith: '#2a1050', horizon: '#9a4fc0', sun: { color: '#ffb0e0', intensity: 0.5, elevation: 0.1, azimuth: 90 }, moons: [{ color: '#d8f0ff', size: 1.3, azimuth: 40, elevation: 32 }, { color: '#ffd8f0', size: 0.6, azimuth: 130, elevation: 52 }], stars: 0.6, fog: { color: '#4a8a60', density: 0.004 } } },
+    { id: 'grotto', name: 'Crystal grotto', desc: 'A grotto whose ceiling glows with blue crystals, cool light, damp dark stone below.', atmo: { zenith: '#04101c', horizon: '#0a2236', sun: { off: true }, stars: 0, ambient: { sky: '#6aa8e8', ground: '#1a2a38', intensity: 0.4 }, fog: { color: '#0a2236', density: 0.007 }, ceiling: { height: 55, color: '#3a7ac0', glow: 0.55 }, light: { color: '#a8d8ff', intensity: 1.1, radius: 80 }, ground: { color: '#2a3138' }, hills: false } },
+    { id: 'volcanic', name: 'Volcanic', desc: 'An ash-dark sky lit red from below, a dim orange sun, thick red haze, black rock ground.', atmo: { zenith: '#140806', horizon: '#a02a08', sun: { color: '#ff5a20', intensity: 0.55, elevation: 0.1, azimuth: 200 }, stars: 0.1, fog: { color: '#6a1a08', density: 0.006 }, ground: { color: '#241812' } } },
+    { id: 'deepsea', name: 'Deep sea', desc: 'The deep sea: dim blue-green water in every direction, faint light from far above, murky.', atmo: { zenith: '#02202e', horizon: '#06506a', sun: { color: '#8ad8ff', intensity: 0.3, elevation: 0.9, azimuth: 0 }, stars: 0, fog: { color: '#06506a', density: 0.016 }, ambient: { sky: '#4aa8c8', ground: '#06303e', intensity: 0.45 }, light: { color: '#c8f0ff', intensity: 0.9, radius: 60 }, hills: false } },
+  ];
+  YX.ATMO = { presets: AT_PRESETS, clean: cleanAtmo };
   const WORLD_R = 20000; YX.WORLD_R = WORLD_R; // how far the world reaches in each direction: it is meant to keep growing
   const W = (YX.world = {
     objs: new Map(), nextId: 1, shots: [], aim: null, aimPoint: [0, 0], focusId: null, grabbed: null, time: 0, group: [], people: [],
-    env: { time: 15.6, weather: 'clear', flow: 0, ground: 'grass', light: 'normal', az: 0, look: 'none', gravity: 1, sky: 'open', ceiling: 60 }, // gravity: a rule of the world kept as a setting (1 = as on Earth, 0 = none): saved, undone and spoken like the weather
+    env: { time: 15.6, weather: 'clear', flow: 0, ground: 'grass', light: 'normal', az: 0, look: 'none', gravity: 1, atmo: null, atmoDesc: '' }, // gravity: a rule of the world kept as a setting (1 = as on Earth, 0 = none): saved, undone and spoken like the weather
     player: { x: 20, y: 1.7, z: -6.4, yaw: Math.PI, pitch: -0.02, vx: 0, vz: 0, fly: false, lens: 0 },
   });
   YX.custom = {};
   YX.input = { f: 0, b: 0, l: 0, r: 0, up: 0, down: 0, run: 0, tl: 0, tr: 0 };
   YX.sfx = YX.sfx || function () {};
   YX.onChange = YX.onChange || function () {};
-  let renderer, scene, camera, sun, hemi, amb, sky, stars, moon, ground, hills, rain, snow, aimBox, clayMat, patches = null, ceil = null, caveLight = null;
+  let renderer, scene, camera, sun, hemi, amb, sky, stars, moon, ground, hills, rain, snow, aimBox, clayMat, patches = null, ceil = null, caveLight = null, moonsX = [];
   const lightPool = [];
   const cur = { time: 15.6, cloud: 0, rain: 0, snow: 0, fog: 0, gcol: L('#6fa35a').slice(), night: 0 };
   let clay = false, quality = 'high', roadsCache = null, dirtyTimer = null;
@@ -118,8 +146,9 @@
     if (patch.weather != null && WEATHERS[String(patch.weather).toLowerCase()]) { E.weather = String(patch.weather).toLowerCase(); out.push(YX.T('天气 ', 'Weather: ') + YX.wxName(E.weather)); }
     if (patch.gravity != null) { const g = typeof patch.gravity === 'string' ? { none: 0, zero: 0, off: 0, moon: 0.17, low: 0.17, normal: 1, earth: 1, on: 1, heavy: 2 }[patch.gravity.toLowerCase()] : +patch.gravity; if (g != null && isFinite(g)) { E.gravity = clamp(g, 0, 3); out.push(E.gravity === 0 ? YX.T('重力关掉了：抬起来的东西会停在空中', 'Gravity is off: what you lift stays in the air') : E.gravity === 1 ? YX.T('重力恢复正常', 'Gravity is back to normal') : YX.T('重力 ×', 'Gravity ×') + E.gravity); } }
     if (patch.flow != null) { E.flow = clamp(+patch.flow || 0, 0, 60); out.push(E.flow ? YX.T('时间开始流动', 'Time is flowing') : YX.T('时间静止', 'Time stopped')); }
-    if (patch.sky != null && ['open', 'cave', 'space'].includes(String(patch.sky).toLowerCase())) { E.sky = String(patch.sky).toLowerCase(); out.push(YX.T('天空 ', 'Sky: ') + E.sky); }
-    if (patch.ceiling != null && isFinite(+patch.ceiling)) { E.ceiling = clamp(+patch.ceiling, 8, 400); }
+    if (patch.sky != null) { const pr = AT_PRESETS.find((x) => x.id === String(patch.sky).toLowerCase() || (patch.sky === 'cave' && x.id === 'cavern') || (patch.sky === 'open' && x.id === 'day')); if (pr) { E.atmo = pr.atmo ? JSON.parse(JSON.stringify(pr.atmo)) : null; E.atmoDesc = pr.desc; out.push(YX.T('天空 ', 'Sky: ') + pr.name); } }
+    if (patch.atmosphere !== undefined) { E.atmo = cleanAtmo(patch.atmosphere); out.push(YX.T('大气已改变', 'Atmosphere changed')); }
+    if (patch.atmoDesc != null) E.atmoDesc = String(patch.atmoDesc).slice(0, 700);
     if (patch.ground != null && GROUNDS[String(patch.ground).toLowerCase()]) { E.ground = String(patch.ground).toLowerCase(); out.push(YX.T('地面 ', 'Ground: ') + E.ground); }
     if (patch.light != null && ['soft', 'normal', 'hard'].includes(String(patch.light))) { E.light = String(patch.light); out.push(YX.T('光线 ' + ({ soft: '柔和', normal: '自然', hard: '硬朗' })[E.light], E.light.charAt(0).toUpperCase() + E.light.slice(1) + ' light')); }
     if (patch.look != null && LOOKS[String(patch.look).toLowerCase()] != null) { E.look = String(patch.look).toLowerCase(); renderer.domElement.style.filter = LOOKS[E.look]; out.push(YX.T('影调 ', 'Look: ') + E.look); }
@@ -150,20 +179,23 @@
     const a = ((cur.time - 6) / 12) * Math.PI, az = (cur.az || 0) * DEG;
     let bx = Math.cos(a) * 0.85, by = Math.sin(a), bz = -0.42;
     sunDir.set(bx * Math.cos(az) - bz * Math.sin(az), by, bx * Math.sin(az) + bz * Math.cos(az)).normalize();
+    const AT = E.atmo || null; if (AT && AT.sun && !AT.sun.off && AT.sun.elevation != null) { const el = AT.sun.elevation * (Math.PI / 2), ad = (AT.sun.azimuth || 0) * DEG; sunDir.set(Math.cos(el) * Math.sin(ad), Math.sin(el), -Math.cos(el) * Math.cos(ad)).normalize(); }
     const e = sunDir.y, wN = 1 - smooth(-0.25, 0.0, e), wD = smooth(0.08, 0.45, e), wG = Math.max(0, 1 - wN - wD), c = cur.cloud;
     let zen = tri(PAL.zen, wN, wG, wD), hor = tri(PAL.hor, wN, wG, wD), sc = tri(PAL.sun, wN, wG, wD), hs = tri(PAL.hs, wN, wG, wD), hg = tri(PAL.hg, wN, wG, wD);
     const greyZ = mix3(L('#161a22'), L('#8a94a3'), 1 - wN), greyH = mix3(L('#1b1f29'), L('#c5ccd4'), 1 - wN);
     zen = mix3(zen, greyZ, c * 0.85); hor = mix3(hor, greyH, Math.max(c * 0.8, cur.fog * 0.9));
     const soft = E.light === 'soft' ? 1 : E.light === 'hard' ? -1 : 0;
     let sunI = (0.3 * wN + 1.0 * wG + 1.25 * wD) * (1 - 0.68 * c) * (1 - 0.35 * soft), hemiI = (0.3 * wN + 0.5 * wG + 0.62 * wD) * (1 - 0.15 * c) * (1 + 0.38 * soft);
-    const SK = E.sky || 'open';
-    if (SK === 'cave') { zen = L('#06080c'); hor = L('#0e1118'); hs = L('#7283a3'); hg = L('#2a2620'); sunI = 0; hemiI = 0.34; }
-    else if (SK === 'space') { zen = L('#000003'); hor = L('#000004'); hemiI = 0.18; sunI = 1.15; sc = [1, 0.96, 0.9]; }
+    if (AT) {
+      if (AT.zenith) zen = L(AT.zenith); if (AT.horizon) hor = L(AT.horizon);
+      if (AT.ambient) { if (AT.ambient.sky) hs = L(AT.ambient.sky); if (AT.ambient.ground) hg = L(AT.ambient.ground); if (AT.ambient.intensity != null) hemiI = AT.ambient.intensity; }
+      if (AT.sun) { if (AT.sun.off) sunI = 0; else { if (AT.sun.color) sc = L(AT.sun.color); if (AT.sun.intensity != null) sunI = AT.sun.intensity; } }
+    }
     const U = sky.material.uniforms;
     U.top.value.setRGB(zen[0], zen[1], zen[2]); U.hor.value.setRGB(hor[0], hor[1], hor[2]); U.bot.value.setRGB(hor[0] * 0.55, hor[1] * 0.55, hor[2] * 0.6);
     U.sunDir.value.copy(sunDir); const sv = (1 - c) * (1 - cur.fog) * smooth(-0.08, 0.05, e); U.sunCol.value.setRGB(sc[0] * sv, sc[1] * sv, sc[2] * sv);
     scene.fog.color.setRGB(hor[0], hor[1], hor[2]); scene.fog.density = 0.0021 + cur.fog * 0.024 + cur.rain * 0.003 + cur.snow * 0.005;
-    if (SK === 'cave') scene.fog.density = 0.0085; else if (SK === 'space') scene.fog.density = 0;
+    if (AT && AT.fog) { if (AT.fog.color) scene.fog.color.set(AT.fog.color); if (AT.fog.density != null) scene.fog.density = AT.fog.density; }
     const day = e > -0.05, ld = day ? sunDir : new THREE.Vector3(-sunDir.x * 0.6, Math.max(0.4, -sunDir.y), -sunDir.z * 0.6 + 0.3).normalize();
     sun.intensity = sunI * (day ? smooth(-0.05, 0.12, e) : smooth(0.05, 0.3, -e)); sun.color.setRGB(sc[0], sc[1], sc[2]);
     const P = W.player, tx = Math.round(P.x / 6) * 6, tz = Math.round(P.z / 6) * 6;
@@ -172,19 +204,21 @@
     cur.night = 1 - smooth(-0.14, 0.2, e);
     const glow = Math.max(cur.night, c * 0.35 * (1 - wN) + cur.fog * 0.3);
     if (Math.abs(glow - YX.glowLevel) > 0.01) YX.setGlow(glow);
-    stars.material.opacity = SK === 'space' ? 1 : SK === 'cave' ? 0 : wN * (1 - c) * 0.9; stars.position.copy(camera.position);
+    stars.material.opacity = AT && AT.stars != null ? AT.stars : wN * (1 - c) * 0.9; stars.material.color.set(AT && AT.starColor ? AT.starColor : '#ffffff'); stars.position.copy(camera.position);
     sky.position.copy(camera.position);
-    moon.position.set(camera.position.x - sunDir.x * 1100, camera.position.y + Math.max(120, -sunDir.y * 1100), camera.position.z - sunDir.z * 1100 + 300); moon.material.opacity = SK === 'open' ? wN * (1 - c * 0.8) : 0;
+    moon.position.set(camera.position.x - sunDir.x * 1100, camera.position.y + Math.max(120, -sunDir.y * 1100), camera.position.z - sunDir.z * 1100 + 300); moon.material.opacity = AT && (AT.moons || AT.ceiling) ? 0 : wN * (1 - c * 0.8);
     ground.material.color.setRGB(cur.gcol[0], cur.gcol[1], cur.gcol[2]); if (patches) patches.value = W.env.ground === 'grass' ? Math.max(0, 1 - cur.snow * 1.6) : 0;
     const wantSand = E.ground === 'sand' || E.ground === 'dirt'; if ((ground.material.map === ground.userData.st) !== wantSand) { ground.material.map = wantSand ? ground.userData.st : ground.userData.gt; ground.material.needsUpdate = true; }
     hills.material.color.setRGB(0.6 + cur.gcol[0] * 1.6, 0.6 + cur.gcol[1] * 1.2, 0.6 + cur.gcol[2] * 1.6);
-    hills.visible = SK === 'open'; ground.visible = SK !== 'space';
+    if (AT && AT.ground && AT.ground.color) { const gc = L(AT.ground.color); ground.material.color.setRGB(gc[0], gc[1], gc[2]); if (patches) patches.value = 0; }
+    ground.visible = !(AT && AT.ground && AT.ground.visible === false); hills.visible = AT ? AT.hills !== false && !AT.ceiling && ground.visible : true;
     if (!ceil) { ceil = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 1, metalness: 0, side: THREE.DoubleSide })); ceil.rotation.x = Math.PI / 2; scene.add(ceil); caveLight = new THREE.PointLight(0xffdcaa, 0, 95, 1.5); scene.add(caveLight); }
-    ceil.visible = SK === 'cave'; if (ceil.visible) ceil.position.set(camera.position.x, E.ceiling || 60, camera.position.z);
-    caveLight.intensity = SK === 'cave' ? 1.3 : 0; caveLight.position.set(camera.position.x, camera.position.y + 0.6, camera.position.z);
+    ceil.visible = !!(AT && AT.ceiling); if (ceil.visible) { ceil.position.set(camera.position.x, AT.ceiling.height, camera.position.z); ceil.material.color.set(AT.ceiling.color); ceil.material.emissive.set(AT.ceiling.color); ceil.material.emissiveIntensity = AT.ceiling.glow; }
+    caveLight.intensity = AT && AT.light ? AT.light.intensity : 0; if (AT && AT.light) { caveLight.color.set(AT.light.color); caveLight.distance = AT.light.radius; } caveLight.position.set(camera.position.x, camera.position.y + 0.6, camera.position.z);
+    const mlist = (AT && AT.moons) || []; for (let mi = 0; mi < 4; mi++) { let mm = moonsX[mi]; if (!mm) { mm = moonsX[mi] = new THREE.Mesh(new THREE.SphereGeometry(26, 20, 14), new THREE.MeshBasicMaterial({ color: 0xf3f0df, fog: false })); mm.layers.set(1); mm.frustumCulled = false; scene.add(mm); } const md = mlist[mi]; mm.visible = !!md; if (md) { const el2 = md.elevation * DEG, ad2 = md.azimuth * DEG; mm.material.color.set(md.color); mm.scale.setScalar(md.size); mm.position.set(camera.position.x + Math.cos(el2) * Math.sin(ad2) * 1100, camera.position.y + Math.sin(el2) * 1100, camera.position.z - Math.cos(el2) * Math.cos(ad2) * 1100); } }
     // particles
     const cp = camera.position, t = W.time;
-    W.shelter = (W.shelter || 0) + (((YX.insideOf && YX.insideOf()) ? 1 : 0) - (W.shelter || 0)) * 0.08; const dry = 1 - W.shelter; // indoors it does not rain or snow on you
+    W.shelter = (W.shelter || 0) + (((YX.insideOf && YX.insideOf()) ? 1 : 0) - (W.shelter || 0)) * 0.08; const dry = (E.atmo && E.atmo.ceiling) ? 0 : 1 - W.shelter; // under a roof, or indoors, it does not rain or snow on you
     rain.material.opacity = clamp(cur.rain, 0, 1) * 0.5 * dry; rain.visible = cur.rain > 0.02 && dry > 0.02;
     if (rain.visible) { const p = rain.geometry.attributes.position.array, sd = rain.userData.seed; for (let i = 0; i < sd.length; i++) { const s = sd[i], x = cp.x + (s[0] - 0.5) * 60, z = cp.z + (s[2] - 0.5) * 60, y = cp.y + 24 - ((s[1] * 30 + t * (30 + s[0] * 12)) % 30); p[i * 6] = x; p[i * 6 + 1] = y; p[i * 6 + 2] = z; p[i * 6 + 3] = x + 0.12; p[i * 6 + 4] = y - 0.75; p[i * 6 + 5] = z; } rain.geometry.attributes.position.needsUpdate = true; }
     snow.material.opacity = clamp(cur.snow, 0, 1) * 0.9 * dry; snow.visible = cur.snow > 0.02 && dry > 0.02;
@@ -1186,7 +1220,7 @@
     }
     for (const o of W.objs.values()) { if (o.attach) { placeOnParent(o); syncHolder(o); } YX.initMotion(o); }
     W.nextId = Math.max(W.nextId, data.nextId || 1);
-    if (data.env) { Object.assign(W.env, { sky: 'open', ceiling: 60 }, data.env); renderer.domElement.style.filter = LOOKS[W.env.look] || ''; YX.setEnv({}, { instant: !!opt.instant }); }
+    if (data.env) { Object.assign(W.env, { atmo: null, atmoDesc: '' }, data.env); if (W.env.sky) { const pr = AT_PRESETS.find((x) => x.id === W.env.sky || (W.env.sky === 'cave' && x.id === 'cavern')); if (pr && !W.env.atmo) { W.env.atmo = pr.atmo ? JSON.parse(JSON.stringify(pr.atmo)) : null; W.env.atmoDesc = pr.desc; } } delete W.env.sky; delete W.env.ceiling; renderer.domElement.style.filter = LOOKS[W.env.look] || ''; YX.setEnv({}, { instant: !!opt.instant }); }
     if (Array.isArray(data.shots)) W.shots = JSON.parse(JSON.stringify(data.shots));
     if (data.player && opt.player) Object.assign(W.player, data.player, { vx: 0, vz: 0 });
     YX.recomputeRoads();

@@ -106,7 +106,7 @@
   function openHub() {
     closeAll(); exitLock();
     sheet('Portals', (body, h) => {
-      const paint = () => { body.textContent = ''; body.append(el('button', { class: 'pri', type: 'button', text: '＋ New portal', onclick: () => { h.close(); newPortal(); } }), el('h3', { text: 'Portals in ' + nameOf(cur) }));
+      const paint = () => { body.textContent = ''; body.append(el('div', { class: 'row' }, el('button', { class: 'pri', type: 'button', text: '＋ New portal', onclick: () => { h.close(); newPortal(); } }), el('button', { type: 'button', text: 'Sky & atmosphere…', onclick: () => { h.close(); openAtmosphere(); } })), el('h3', { text: 'Portals in ' + nameOf(cur) }));
         const here = idx.portals.filter((p) => p.in === cur); if (!here.length) body.append(el('div', { class: 'muted', text: 'None yet. A portal can be any object.' })); for (const p of here) body.append(portalRow(p, paint)); };
       paint();
     });
@@ -137,16 +137,16 @@
   }
   async function composeBrief(st) {
     const ans = st.qs.map((q, i) => { const a = st.ans[i] || {}; return q + ' → ' + (a.yn === 'yes' ? 'yes' : a.yn === 'no' ? 'no' : 'no preference') + (a.text ? ' (' + a.text + ')' : ''); }).join('\n');
-    const plain = st.seed + '. About ' + st.size + ' metres across. ' + st.qs.map((q, i) => ((st.ans[i] || {}).yn === 'yes' ? q.replace(/\?$/, '') : '')).filter(Boolean).join('; ') + '. ' + st.qs.map((q, i) => ((st.ans[i] || {}).text || '')).filter(Boolean).join(' ');
+    const plain = st.seed + (st.atmoDesc ? '. Sky and atmosphere: ' + st.atmoDesc : '') + '. About ' + st.size + ' metres across. ' + st.qs.map((q, i) => ((st.ans[i] || {}).yn === 'yes' ? q.replace(/\?$/, '') : '')).filter(Boolean).join('; ') + '. ' + st.qs.map((q, i) => ((st.ans[i] || {}).text || '')).filter(Boolean).join(' ');
     if (!aiOK()) return plain.slice(0, 1500);
     try {
-      const r = await MP.sample('Write ONE scene brief, at most 1100 characters, for a 3D scene designer who will build it. Include: the setting; whether the sky is open, a cavern with a rock ceiling, or outer space; the ground; time of day and weather; the large features (mountains, water, beaches, cliffs); the main objects and roughly where they are; the mood; and that the space is about ' + st.size + ' metres across. Use the answers; where an answer is "no preference" decide something interesting. Do not mention portals. Plain text only.\nThe user wants: ' + st.seed + '\nAnswers:\n' + ans, { modelTier: 'default' });
+      const r = await MP.sample('Write ONE scene brief, at most 1100 characters, for a 3D scene designer who will build it. Include: the setting; whether the sky is open, a cavern with a rock ceiling, or outer space; the ground; time of day and weather; the large features (mountains, water, beaches, cliffs); the main objects and roughly where they are; the mood; and that the space is about ' + st.size + ' metres across. Use the answers; where an answer is "no preference" decide something interesting. Do not mention portals. Plain text only.\nThe user wants: ' + st.seed + (st.atmoDesc ? '\nThe sky and atmosphere they want: ' + st.atmoDesc : '') + '\nAnswers:\n' + ans, { modelTier: 'default' });
       return (r.text || plain).trim().slice(0, 1500);
     } catch (e) { return plain.slice(0, 1500); }
   }
   function newPortal() {
     closeAll(); exitLock();
-    const aim = W.aim && !W.aim.dead ? W.aim : null, st = { desc: '', useAim: false, aimLabel: aim ? (aim.name || YX.labelOf(YX.defOf(aim)) || aim.type) : '', name: '', how: 'walk', dest: 'new', existing: 'root', size: 200, seed: '', qs: [], ans: [] };
+    const aim = W.aim && !W.aim.dead ? W.aim : null, st = { desc: '', useAim: false, aimLabel: aim ? (aim.name || YX.labelOf(YX.defOf(aim)) || aim.type) : '', name: '', how: 'walk', dest: 'new', existing: 'root', size: 200, seed: '', atmoDesc: '', atmoPreset: null, qs: [], ans: [] };
     sheet('New portal', (body, h) => {
       const step1 = () => {
         body.textContent = ''; h.title('New portal · the portal');
@@ -165,10 +165,12 @@
         const seed = el('textarea', { rows: '3', placeholder: 'Describe it in your own words, e.g. a massive cavern underground, a futuristic control center' }); seed.value = st.seed; seed.oninput = () => { st.seed = seed.value; };
         const size = el('input', { type: 'number', min: '20', max: '20000', value: String(st.size) }); size.oninput = () => { st.size = Math.max(20, Math.min(20000, +size.value || 200)); };
         const sizes = el('div', { class: 'row', style: 'flex-wrap:wrap' }); for (const [n, v] of SIZES) sizes.append(el('button', { type: 'button', text: n + ' · ' + v + ' m', onclick: () => { st.size = v; size.value = String(v); } }));
+        const atmoDesc = el('textarea', { rows: '2', placeholder: 'Optional: the sky and light in your words. Empty = the AI decides from your description.' }); atmoDesc.value = st.atmoDesc || ''; atmoDesc.oninput = () => { st.atmoDesc = atmoDesc.value; };
+        const apChips = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }); for (const pr of PRESETS) apChips.append(el('button', { type: 'button', text: pr.name, onclick: () => { st.atmoDesc = pr.desc; st.atmoPreset = pr; atmoDesc.value = pr.desc; } }));
         const area = el('div', {});
         const paint = () => { bn.className = st.dest === 'new' ? 'pri' : ''; be.className = st.dest === 'existing' ? 'pri' : ''; area.textContent = '';
           if (st.dest === 'existing') area.append(el('label', { text: 'Which space' }), exist, el('div', { class: 'row', style: 'margin-top:14px' }, el('button', { type: 'button', text: '‹ Back', onclick: step1 }), el('button', { class: 'pri', type: 'button', text: 'Make the portal', onclick: () => finishExisting() })));
-          else area.append(el('label', { text: 'What is it?' }), seed, el('label', { text: 'How big (metres across)' }), sizes, size, el('div', { class: 'row', style: 'margin-top:14px' }, el('button', { type: 'button', text: '‹ Back', onclick: step1 }), el('button', { class: 'pri', type: 'button', text: 'Next: a few questions ›', onclick: () => { if (!st.seed.trim()) { seed.focus(); return; } step3(); } }))); };
+          else area.append(el('label', { text: 'What is it?' }), seed, el('label', { text: 'How big (metres across)' }), sizes, size, el('label', { text: 'Sky & atmosphere: start from one, then change the words' }), apChips, atmoDesc, el('div', { class: 'row', style: 'margin-top:14px' }, el('button', { type: 'button', text: '‹ Back', onclick: step1 }), el('button', { class: 'pri', type: 'button', text: 'Next: a few questions ›', onclick: () => { if (!st.seed.trim()) { seed.focus(); return; } step3(); } }))); };
         body.append(el('div', { class: 'row' }, bn, be), area); paint();
       };
       const step3 = async () => {
@@ -204,7 +206,9 @@
     busy = true; let ret = null; try { MP.api.quiet(4000); ret = YX.spawn({ type: 'gazebo', params: {}, x: 0, y: 0, z: back, rot: 0, name: 'Way back to ' + nameOf(parent) }, {}); } finally { busy = false; }
     if (ret) { idx.portals.push({ id: uid(), in: id, obj: ret.id, to: parent, how: 'walk', name: 'Back to ' + nameOf(parent) }); saveIdx(); flagPortals(); }
     const standZ = back - (ret ? radiusOf(ret) + 2.5 : 3.5); Object.assign(W.player, { fly: false, spd: 0 }); YX.setPose({ x: 0, y: 1.7, z: standZ, yaw: 0, pitch: 0 });
-    if (aiOK() && YX.hooks && YX.hooks.plan) { try { MP.api.quiet(120000); YX.hooks.plan({ brief, clear: false }, {}); toast('Building “' + st.name + '”…'); } catch (e) { setStatus('bad', 'Could not start the build: ' + (e.message || e)); } }
+    { const pr = st.atmoPreset, ad = (st.atmoDesc || '').trim(); let a; // the sky: the preset as it is, or the words made into a sky, or decided from the brief
+      if (pr && pr.desc === ad) a = pr.atmo ? clone(pr.atmo) : null; else a = await genAtmo(ad || brief); if (a !== undefined) applyAtmo(a, ad || 'from the description'); }
+    if (aiOK() && YX.hooks && YX.hooks.plan) { try { MP.api.quiet(120000); YX.hooks.plan({ brief: brief + ' (The sky and atmosphere are already set. Do not change them; build the land and the objects.)', clear: false }, {}); toast('Building “' + st.name + '”…'); } catch (e) { setStatus('bad', 'Could not start the build: ' + (e.message || e)); } }
     else toast('“' + st.name + '” is empty: the AI was not available to build it.');
   }
 
@@ -215,17 +219,52 @@
     for (const p of idx.portals) box.append(portalRow(p, paintPortals));
   }
   function paintSpaces() {
-    const box = $('#mpSpaces'); if (!box) return; box.textContent = ''; box.append(el('h3', { text: 'Spaces' }), el('div', { class: 'muted', text: 'Each space is a world of its own, reached through a portal.' }));
+    const box = $('#mpSpaces'); if (!box) return; box.textContent = ''; box.append(el('h3', { text: 'Spaces' }), el('div', { class: 'muted', text: 'Each space is a world of its own, reached through a portal.' }), el('button', { type: 'button', text: 'Sky & atmosphere of ' + nameOf(cur) + '…', style: 'margin:6px 0', onclick: () => { const d = $('#mpCfg'); if (d) d.classList.remove('open'); openAtmosphere(); } }));
     const row = (id) => el('div', { class: 'ver' }, el('span', { style: 'flex:1;min-width:0' }, el('b', { text: nameOf(id) + (id === cur ? ' · you are here' : '') }), el('div', { class: 'muted', text: id === 'root' ? 'the main world' : (idx.spaces[id].size || 0) + ' m · ' + entrances(id).length + ' way' + (entrances(id).length === 1 ? '' : 's') + ' in' })),
       id === cur ? null : el('button', { type: 'button', class: 'jchip', text: 'Enter', onclick: () => { const d = $('#mpCfg'); if (d) d.classList.remove('open'); enterSpace(id); } }), id === 'root' ? null : el('button', { type: 'button', text: 'Delete', onclick: () => deleteSpace(id) }));
     box.append(row('root')); for (const id of Object.keys(idx.spaces)) box.append(row(id));
   }
 
+  /* ================= sky and atmosphere: described in words (or seeded from a preset and edited), never picked from a closed list ================= */
+  const PRESETS = YX.ATMO.presets, clone = (o) => JSON.parse(JSON.stringify(o));
+  const SCHEMA = 'Fields, all optional: "zenith" and "horizon" (hex colours of the sky overhead and at the horizon); "sun" {"color","intensity" 0-2.5,"elevation" -1..1,"azimuth" 0-360} or null for no sun; "moons" up to 4 of {"color","size" 0.3-3,"azimuth","elevation" 5-85}; "stars" 0-1; "starColor"; "fog" {"color","density" 0-0.03}; "ambient" {"sky","ground","intensity" 0-1.2} (the fill light); "ceiling" {"height" 8-400,"color","glow" 0-1} (a roof such as cavern rock, glowing crystals or a dome; leave it out for open sky); "ground" {"color","visible"} (visible false for no ground, e.g. space); "light" {"color","intensity" 0-3,"radius" 10-300} (a lamp that goes with the viewer); "hills" true or false.';
+  async function genAtmo(text, current) {
+    if (!aiOK()) return undefined;
+    try {
+      const r = await MP.sample('Turn a description of a sky and atmosphere into ONE JSON object for a 3D engine. Return ONLY the JSON, no other text. ' + SCHEMA + '\n' + (current ? 'Current atmosphere: ' + JSON.stringify(current) + '\nChange request: ' : 'Description: ') + text, { modelTier: 'default' });
+      const m = /\{[\s\S]*\}/.exec(r.text); return YX.ATMO.clean(JSON.parse(m[0]));
+    } catch (e) { return undefined; }
+  }
+  function applyAtmo(obj, desc) { YX.setEnv({ atmosphere: obj, atmoDesc: desc || '' }, { instant: true }); try { YX.markDirty(); } catch (e) {} }
+  function openAtmosphere() {
+    closeAll(); exitLock();
+    sheet('Sky & atmosphere · ' + nameOf(cur), (body, h) => {
+      const desc = el('textarea', { rows: '4', placeholder: 'Describe the sky and the light, e.g. a green sky with three moons and drifting ash' }); desc.value = W.env.atmoDesc || ''; const msg = el('div', { class: 'muted', style: 'min-height:1.4em' });
+      const chips = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }); for (const pr of PRESETS) chips.append(el('button', { type: 'button', text: pr.name, onclick: () => { desc.value = pr.desc; applyAtmo(pr.atmo ? clone(pr.atmo) : null, pr.desc); msg.textContent = pr.name + ' applied. Edit the words and tap Apply to change it.'; } }));
+      const instr = el('input', { placeholder: 'Change it: darker, add a third moon, make the haze red…' });
+      const run = async (text, current, label) => { if (!aiOK()) { msg.textContent = 'Describing a sky needs an AI key (Config). The presets above work without one.'; return; } msg.textContent = 'Working on the sky…'; const a = await genAtmo(text, current); if (a === undefined) { msg.textContent = 'The AI could not make that into a sky. Try other words.'; return; } applyAtmo(a, label); msg.textContent = 'Done.'; };
+      body.append(el('label', { text: 'Start from one of these, then change the words' }), chips, el('label', { text: 'The sky, in your words' }), desc, el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { class: 'pri', type: 'button', text: 'Apply', onclick: () => run(desc.value, null, desc.value) })),
+        el('label', { text: 'Adjust what is there' }), el('div', { class: 'row' }, instr, el('button', { type: 'button', text: 'Change', onclick: () => { if (instr.value.trim()) run(instr.value, W.env.atmo || {}, (W.env.atmoDesc ? W.env.atmoDesc + '; ' : '') + instr.value); } })), msg,
+        el('div', { class: 'row', style: 'margin-top:12px' }, el('button', { type: 'button', text: 'Back to the ordinary sky', onclick: () => { applyAtmo(null, ''); desc.value = ''; msg.textContent = 'Ordinary sky.'; } }), el('button', { type: 'button', text: 'Close', onclick: h.close })));
+    });
+  }
+  async function atmoCommand(text) { // "make the sky green with three moons"
+    if (!aiOK()) { if (YX.needAI) YX.needAI('say', text); return; }
+    setStatus('busy', 'Changing the sky…'); const a = await genAtmo(text, W.env.atmo || { note: 'ordinary Earth sky, no overrides' });
+    if (a === undefined) { toast('Could not change the sky from that.'); return; } applyAtmo(a, (W.env.atmoDesc ? W.env.atmoDesc + '; ' : '') + text); toast('Sky changed.');
+  }
+
   /* ================= the keyword ================= */
   const M = YX.mind, c0 = M && M.commit;
-  if (M && c0) M.commit = function (text) { if (/^\s*portals?\b[\s.!]*$/i.test(String(text || ''))) { openHub(); return; } return c0.apply(this, arguments); };
+  if (M && c0) M.commit = function (text) {
+    const t = String(text || '');
+    if (/^\s*portals?\b[\s.!]*$/i.test(t)) { openHub(); return; }
+    if (/^\s*(sky|atmosphere)\b[\s.!]*$/i.test(t)) { openAtmosphere(); return; }
+    if (/^\s*(make|change|set|give|turn|paint|add|remove|put|let)\b[\s\S]*\b(sky|atmosphere|ceiling|moons?|stars?|horizon)\b/i.test(t) && !/\b(tree|house|building|bench|lamp|statue|sign|painting)\b/i.test(t)) { atmoCommand(t); return; }
+    return c0.apply(this, arguments); };
   const chips = document.getElementById('chips'), addChip = () => { if (!chips || chips.querySelector('.mpPortalChipBtn')) return; const b = el('button', { type: 'button', class: 'chip mpPortalChipBtn', text: 'Portal' }); b.append(' ', el('em', { text: 'doorway to another space' })); b.addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.remove('mpHelp'); openHub(); }); chips.insertBefore(b, chips.querySelector('.chip:not(.mpPortalChipBtn)')); };
-  if (chips) { addChip(); new MutationObserver(addChip).observe(chips, { childList: true }); }
+  const addSky = () => { if (!chips || chips.querySelector('.mpSkyChipBtn')) return; const b = el('button', { type: 'button', class: 'chip mpSkyChipBtn', text: 'Sky' }); b.append(' ', el('em', { text: 'change the atmosphere' })); b.addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.remove('mpHelp'); openAtmosphere(); }); chips.insertBefore(b, chips.querySelector('.chip:not(.mpSkyChipBtn)')); };
+  if (chips) { addChip(); addSky(); new MutationObserver(() => { addChip(); addSky(); }).observe(chips, { childList: true }); }
 
   /* ================= saving, and a new world ================= */
   const o0 = YX.onChange; YX.onChange = function () { const r = o0 && o0.apply(this, arguments); if (cur !== 'root' && !busy) { try { setLocal(cur, liveDoc()); touch(key(cur)); } catch (e) {} } return r; };
