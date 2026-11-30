@@ -139,4 +139,10 @@ body.title #mpLev,body.title #mpHint,body.cinema #mpLev{display:none}
   window.MP = window.MP || {}; MP.fullscreen = goFullscreen;
   const startNow = () => { if (started()) return; try { if (YX.ui && YX.ui.skipTitle) YX.ui.skipTitle(); } catch (e) {} const g = $('go'); if (g) g.click(); if (!started()) setTimeout(startNow, 150); };
   setTimeout(startNow, 0);
+  /* ---- a phone that kept an old copy notices a new build and reloads (the build is also written small in the corner) ---- */
+  if (window.MP_BUILD) {
+    const tag = el('div', { id: 'mpBuild' }, 'build ' + window.MP_BUILD); tag.style.cssText = 'position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(2px + env(safe-area-inset-bottom));z-index:3;font:500 9px/1 ui-monospace,Menlo,monospace;color:#fff;opacity:.3;pointer-events:none'; document.body.append(tag);
+    let busy = false; const ask = async () => { if (busy || document.hidden) return; busy = true; try { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j && j.build && j.build !== window.MP_BUILD) { try { if (YX.onChange) YX.onChange(); } catch (e) {} setTimeout(() => location.reload(), 600); } } } catch (e) {} busy = false; };
+    setInterval(ask, 60000); document.addEventListener('visibilitychange', ask); setTimeout(ask, 6000);
+  }
 })();

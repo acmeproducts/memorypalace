@@ -174,9 +174,10 @@
     hills.material.color.setRGB(0.6 + cur.gcol[0] * 1.6, 0.6 + cur.gcol[1] * 1.2, 0.6 + cur.gcol[2] * 1.6);
     // particles
     const cp = camera.position, t = W.time;
-    rain.material.opacity = clamp(cur.rain, 0, 1) * 0.5; rain.visible = cur.rain > 0.02;
+    W.shelter = (W.shelter || 0) + (((YX.insideOf && YX.insideOf()) ? 1 : 0) - (W.shelter || 0)) * 0.08; const dry = 1 - W.shelter; // indoors it does not rain or snow on you
+    rain.material.opacity = clamp(cur.rain, 0, 1) * 0.5 * dry; rain.visible = cur.rain > 0.02 && dry > 0.02;
     if (rain.visible) { const p = rain.geometry.attributes.position.array, sd = rain.userData.seed; for (let i = 0; i < sd.length; i++) { const s = sd[i], x = cp.x + (s[0] - 0.5) * 60, z = cp.z + (s[2] - 0.5) * 60, y = cp.y + 24 - ((s[1] * 30 + t * (30 + s[0] * 12)) % 30); p[i * 6] = x; p[i * 6 + 1] = y; p[i * 6 + 2] = z; p[i * 6 + 3] = x + 0.12; p[i * 6 + 4] = y - 0.75; p[i * 6 + 5] = z; } rain.geometry.attributes.position.needsUpdate = true; }
-    snow.material.opacity = clamp(cur.snow, 0, 1) * 0.9; snow.visible = cur.snow > 0.02;
+    snow.material.opacity = clamp(cur.snow, 0, 1) * 0.9 * dry; snow.visible = cur.snow > 0.02 && dry > 0.02;
     if (snow.visible) { const p = snow.geometry.attributes.position.array, sd = snow.userData.seed; for (let i = 0; i < sd.length; i++) { const s = sd[i]; p[i * 3] = cp.x + (s[0] - 0.5) * 50 + Math.sin(t * 0.6 + s[1] * 30) * 0.8; p[i * 3 + 1] = cp.y + 16 - ((s[1] * 22 + t * (1.6 + s[2] * 1.4)) % 22); p[i * 3 + 2] = cp.z + (s[2] - 0.5) * 50 + Math.cos(t * 0.5 + s[0] * 30) * 0.8; } snow.geometry.attributes.position.needsUpdate = true; }
   }
 

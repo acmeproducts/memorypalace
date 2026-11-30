@@ -56,7 +56,7 @@
     let ok = false; const saved = hot && hot.world ? hot.world : loadSaved();
     if (saved) { try { ok = YX.restore(saved, { instant: true, player: true }) && W.objs.size > 0; } catch (e) { console.warn(e); ok = false; } }
     if (!ok) { try { YX.clearWorld(); } catch (e) {} YX.buildTown(); }
-    if (S.town !== 2) { townHint = ok; S.town = 2; savePrefs(); } // the starter town was redesigned: a world saved before that keeps its own town until it is reset
+    if (S.town !== 2) { S.town = 2; savePrefs(); } // the starter town was redesigned: a world saved before that keeps its own town until it is reset
     YX.snapFov(); M.quality = S.quality; if (S.gfx === 'low') YX.setQuality('low'); document.body.classList.toggle('letter', !!S.letter);
     applyLang(); requestAnimationFrame(loop); titleStart();
   }
