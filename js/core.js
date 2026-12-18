@@ -80,7 +80,7 @@
     var s = (seed >>> 0) || 1;
     function rnd() { s |= 0; s = (s + 0x6d2b79f5) | 0; var t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
     function n(v, d) { v = +v; return isFinite(v) ? v : d; }
-    var OKEYS = ['rx', 'ry', 'rz', 'sx', 'sy', 'sz', 's', 'emissive', 'glow', 'metal', 'rough', 'opacity', 'flat', 'tex', 'sides', 'seg', 'noShadow', 'unlit', 'bg', 'glowK', 'grad'];
+    var OKEYS = ['rx', 'ry', 'rz', 'sx', 'sy', 'sz', 's', 'emissive', 'glow', 'metal', 'rough', 'opacity', 'flat', 'tex', 'sides', 'seg', 'noShadow', 'unlit', 'bg', 'glowK', 'grad', 'glass', 'gloss'];
     function opts(o) {
       if (!o || typeof o !== 'object') return undefined;
       var r = {}, any = false;
@@ -114,6 +114,10 @@
       lathe: function (pts, c, x, y, z, o) { return part('lathe', [pairs(pts, 2)], c, x, y, z, o); },
       extrude: function (pts, depth, c, x, y, z, o) { return part('ext', [pairs(pts, 2), n(depth, 1)], c, x, y, z, o); },
       tube: function (pts, r, c, o) { return part('tube', [pairs(pts, 3), n(r, 0.05)], c, 0, 0, 0, o); },
+      dome: function (r, c, x, y, z, o) { return part('dome', [n(r, 0.5)], c, x, y, z, o); },
+      rbox: function (w, h, d, rad, c, x, y, z, o) { return part('rbox', [n(w, 1), n(h, 1), n(d, 1), n(rad, 0.05)], c, x, y, z, o); },
+      loft: function (secs, c, x, y, z, o) { var out = [], a = secs && typeof secs.length === 'number' ? secs : []; for (var i = 0; i < a.length && i < 40; i++) { var q = a[i]; if (!q) continue; out.push([n(q[0], 0), Math.max(0.001, n(q[1], 0.5)), Math.max(0.001, n(q[2] === undefined ? q[1] : q[2], 0.5)), n(q[3], 2)]); } return part('loft', [out], c, x, y, z, o); },
+      sweep: function (prof, path, c, o) { return part('sweep', [pairs(prof, 2), pairs(path, 3)], c, 0, 0, 0, o); },
       text: function (str, size, c, x, y, z, o) { return part('text', [String(str === undefined ? '' : str).slice(0, 40), n(size, 0.5)], c, x, y, z, o); },
       halo: function (size, c, x, y, z) { return part('halo', [n(size, 2)], c, x, y, z); },
       group: function (tf, fn) {
@@ -294,6 +298,25 @@
     for (const a of S) for (const b of S) for (const cz of S) tri(px(a, b, cz), py(a, b, cz), pz(a, b, cz));
     return { attributes: { position: { array: P }, normal: { array: N }, uv: { array: U } }, boundingBox: { min: { x: -hx, y: 0, z: -hz }, max: { x: hx, y: h, z: hz } }, dispose() {} };
   }
+  /* a box whose every edge is rounded (radius r), built by extruding a rounded outline with a bevel */
+  function roundBoxGeom(w, h, d, r) {
+    const iw = Math.max(0.002, w - 2 * r), id = Math.max(0.002, d - 2 * r), cr = Math.max(0.001, Math.min(r * 0.9, iw / 2 - 0.0005, id / 2 - 0.0005)), x0 = -iw / 2, y0 = -id / 2, sh = new THREE.Shape();
+    sh.moveTo(x0 + cr, y0); sh.lineTo(x0 + iw - cr, y0); sh.quadraticCurveTo(x0 + iw, y0, x0 + iw, y0 + cr); sh.lineTo(x0 + iw, y0 + id - cr); sh.quadraticCurveTo(x0 + iw, y0 + id, x0 + iw - cr, y0 + id); sh.lineTo(x0 + cr, y0 + id); sh.quadraticCurveTo(x0, y0 + id, x0, y0 + id - cr); sh.lineTo(x0, y0 + cr); sh.quadraticCurveTo(x0, y0, x0 + cr, y0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.002, h - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelOffset: 0, bevelSegments: 3, curveSegments: 4 });
+    g.rotateX(-Math.PI / 2); g.translate(0, r, 0); return g;
+  }
+  /* a smooth body through cross-sections [y, half-width x, half-width z, roundness] (roundness 2 = ellipse, higher = squarer) */
+  function loftGeom(secs, SM) {
+    const S = secs.filter((q) => isFinite(q[0])).sort((a, b) => a[0] - b[0]); if (S.length < 2) return null;
+    const seg = clamp(Math.round(28 * SM), 16, 64), P = [], I = [], sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
+    for (const q of S) { const e = 2 / clamp(q[3] || 2, 1.2, 12); for (let j = 0; j < seg; j++) { const t = (j / seg) * Math.PI * 2; P.push(sp(Math.cos(t), e) * q[1], q[0], sp(Math.sin(t), e) * q[2]); } }
+    for (let i = 0; i + 1 < S.length; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg, c = (i + 1) * seg + j, d = (i + 1) * seg + (j + 1) % seg; I.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+    const caps = (ring, y, up) => { const base = P.length / 3, cx = 0, cz = 0; const arr = []; for (let j = 0; j < seg; j++) arr.push([P[(ring * seg + j) * 3], y, P[(ring * seg + j) * 3 + 2]]); const pos = [], nor = []; for (let j = 0; j < seg; j++) { const a = arr[j], b = arr[(j + 1) % seg]; const tri = up ? [[cx, y, cz], b, a] : [[cx, y, cz], a, b]; for (const v of tri) { pos.push(v[0], v[1], v[2]); nor.push(0, up ? 1 : -1, 0); } } return { pos, nor }; };
+    const bt = caps(0, S[0][0], false), tp = caps(S.length - 1, S[S.length - 1][0], true), ng = nonIndexed(g), pa = Array.from(ng.attributes.position.array), na = Array.from(ng.attributes.normal.array);
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pa.concat(bt.pos, tp.pos), 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(na.concat(bt.nor, tp.nor), 3)); out.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((out.attributes.position.count) * 2), 2)); ng.dispose(); g.dispose();
+    return out;
+  }
   let T_BOX, T_ROOF, T_PYR;
   function initTemplates() {
     T_BOX = nonIndexed(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
@@ -321,9 +344,10 @@
     const tex = o.tex && YX.TEX[o.tex] ? o.tex : '';
     const em = o.emissive ? YX.normColor(o.emissive, '') || '' : '';
     const gl = o.glow ? (o.glow === true ? '#ffd9a0' : YX.normColor(o.glow, '#ffd9a0')) : '';
+    let r0 = o.rough, o0 = o.opacity; if (o.glass) { if (o0 == null) o0 = 0.3; r0 = 0.04; } else if (o.gloss != null && r0 == null) r0 = 1 - clamp(+o.gloss || 0, 0, 1) * 0.92;
     const metal = o.metal != null ? clamp(+o.metal || 0, 0, 1).toFixed(1) : '';
-    const rough = o.rough != null ? clamp(+o.rough || 0, 0, 1).toFixed(1) : '';
-    const op = o.opacity != null && +o.opacity < 1 ? clamp(+o.opacity || 0, 0.05, 1).toFixed(2) : '';
+    const rough = r0 != null ? clamp(+r0 || 0, 0, 1).toFixed(1) : '';
+    const op = o0 != null && +o0 < 1 ? clamp(+o0 || 0, 0.05, 1).toFixed(2) : '';
     const ns = o.noShadow ? 'n' : '', un = o.unlit ? 'u' : '', gk = gl && o.glowK ? (+o.glowK).toFixed(1) : '';
     if (!tex && !em && !gl && !metal && !rough && !op && !ns && !un) return 'p';
     return [tex, em, gl, metal, rough, op, ns, un, gk].join('|');
@@ -340,6 +364,7 @@
       if (em && !un) { m.emissive = YX.color3(em); m.emissiveIntensity = 1; }
       if (gl && !un) { m.emissive = YX.color3(gl); m.userData.gk = gk ? +gk : 1; m.emissiveIntensity = glowI(m.userData.gk); YX.glowMats.push(m); }
       if (op) { m.transparent = true; m.opacity = +op; m.depthWrite = false; }
+      if (!un && YX.envMap && (+metal >= 0.1 || (rough !== '' && +rough <= 0.45))) { m.envMap = YX.envMap; m.envMapIntensity = 0.3 + 0.95 * (+metal || 0) + (rough !== '' && +rough <= 0.2 ? 0.35 : 0); } // polished things show the sky in them
       m.userData.noShadow = !!ns || !!op || !!un;
     }
     matCache.set(key, m);
@@ -438,7 +463,7 @@
   }
   YX.realize = function (root, opt) {
     opt = opt || {};
-    const tint = opt.tint ? YX.lin(opt.tint) : null, fat = opt.fat > 0 ? +opt.fat : 0, bevel = opt.bevel > 0 ? +opt.bevel : 0; let partNo = 0, folNo = 0, glows = 0;
+    const tint = opt.tint ? YX.lin(opt.tint) : null, fat = opt.fat > 0 ? +opt.fat : 0, bevel = opt.bevel > 0 ? +opt.bevel : 0, SM = opt.smooth > 1 ? +opt.smooth : 1; let partNo = 0, folNo = 0, glows = 0; // SM: how much smoother than usual round things are made (what a model invents is made smoother)
     const group = new THREE.Group(), anims = [], owners = [];
     const I = new THREE.Matrix4();
     const newOwner = (o3) => { const ow = { o3, buckets: new Map() }; owners.push(ow); return ow; };
@@ -477,13 +502,13 @@
         let rt = k === 'cone' ? 0 : Math.max(0, fin(a[0], 0.5)), rb = k === 'cone' ? pos(a[0], 0.5) : Math.max(0, fin(a[1], 0.5));
         const h = pos(k === 'cone' ? a[1] : a[2], 1);
         const R = Math.max(rt, rb, 0.001);
-        const sides = ci(o.sides, 3, 40, R < 0.12 ? 8 : R < 0.6 ? 12 : 20);
+        const sides = ci(o.sides, 3, 48, Math.round((R < 0.12 ? 8 : R < 0.6 ? 12 : 20) * SM));
         const kt = Math.round((rt / R) * 50) / 50, kb = Math.round((rb / R) * 50) / 50;
         geom = tmpl('cyl' + kt + '_' + kb + '_' + sides, () => new THREE.CylinderGeometry(kt, kb, 1, sides).translate(0, 0.5, 0));
         sc = [R, h, R];
         if (tex) uvMul = [(2 * Math.PI * R) / tile, h / tile];
       } else if (k === 'sph') {
-        const r = pos(a[0], 0.5), seg = ci(o.seg, 4, 36, r < 0.15 ? 8 : r < 0.7 ? 12 : 18);
+        const r = pos(a[0], 0.5), seg = ci(o.seg, 4, 48, Math.round((r < 0.15 ? 8 : r < 0.7 ? 12 : 18) * SM));
         geom = tmpl('sph' + seg, () => new THREE.SphereGeometry(1, seg, Math.max(4, Math.round(seg * 0.7))));
         sc = [r, r, r];
       } else if (k === 'fol') {
@@ -498,23 +523,36 @@
         geom = T_PYR; sc = [pos(a[0], 1), pos(a[1], 1), pos(a[2], 1)]; flat = true;
       } else if (k === 'tor') {
         const R = pos(a[0], 1), r = pos(a[1], 0.2), ratio = clamp(Math.round((r / R) * 50) / 50, 0.02, 0.9);
-        geom = tmpl('tor' + ratio, () => new THREE.TorusGeometry(1, ratio, 8, 28)); sc = [R, R, R];
+        geom = tmpl('tor' + ratio + '_' + SM, () => new THREE.TorusGeometry(1, ratio, Math.round(8 * SM), Math.round(28 * SM))); sc = [R, R, R];
       } else if (k === 'lathe') {
         let pts = (a[0] || []).map((p) => new THREE.Vector2(Math.max(0, fin(p[0], 0)), fin(p[1], 0)));
         if (pts.length < 2) return;
         if (pts[0].y > pts[pts.length - 1].y) pts.reverse();
-        geom = nonIndexed(new THREE.LatheGeometry(pts, ci(o.sides, 3, 40, 18))); dispose = true;
+        geom = nonIndexed(new THREE.LatheGeometry(pts, ci(o.sides, 3, 64, Math.round(18 * SM)))); dispose = true;
       } else if (k === 'ext') {
         const pts = (a[0] || []).map((p) => new THREE.Vector2(fin(p[0], 0), fin(p[1], 0)));
         if (pts.length < 3) return;
         const depth = pos(a[1], 1);
         try { geom = nonIndexed(new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth, bevelEnabled: false }).translate(0, 0, -depth / 2)); } catch (err) { return; }
         dispose = true; if (o.flat == null) flat = true;
+      } else if (k === 'dome') {
+        const r = pos(a[0], 0.5), seg = ci(o.seg, 6, 48, Math.round((r < 0.15 ? 10 : r < 0.7 ? 16 : 24) * SM));
+        geom = tmpl('dome' + seg, () => new THREE.SphereGeometry(1, seg, Math.max(3, Math.round(seg * 0.4)), 0, Math.PI * 2, 0, Math.PI / 2)); sc = [r, r, r];
+      } else if (k === 'rbox') {
+        const w = pos(a[0], 1), h = pos(a[1], 1), d = pos(a[2], 1), rad = clamp(fin(a[3], 0.05), 0.004, Math.max(0.005, Math.min(w, h, d) * 0.5 - 0.002));
+        try { geom = nonIndexed(roundBoxGeom(w, h, d, rad)); } catch (err) { return; } dispose = true; flat = false;
+        if (tex) geom.attributes.uv.array.forEach((v, i, arr) => { arr[i] = v / tile; });
+      } else if (k === 'loft') {
+        geom = loftGeom((a[0] || []).map((q) => q.slice()), SM); if (!geom) return; dispose = true; flat = false;
+      } else if (k === 'sweep') {
+        const prof = (a[0] || []).map((p) => new THREE.Vector2(fin(p[0], 0), fin(p[1], 0))), path = (a[1] || []).map((p) => new THREE.Vector3(fin(p[0], 0), fin(p[1], 0), fin(p[2], 0)));
+        if (prof.length < 3 || path.length < 2) return;
+        try { geom = nonIndexed(new THREE.ExtrudeGeometry(new THREE.Shape(prof), { steps: Math.min(240, Math.round(path.length * 12 * SM)), bevelEnabled: false, extrudePath: new THREE.CatmullRomCurve3(path) })); } catch (err) { return; } dispose = true; flat = false;
       } else if (k === 'tube') {
         const pts = (a[0] || []).map((p) => new THREE.Vector3(fin(p[0], 0), fin(p[1], 0), fin(p[2], 0)));
         if (pts.length < 2) return;
         const r = pos(a[1], 0.05);
-        try { geom = nonIndexed(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.min(80, pts.length * 6), r, ci(o.sides, 3, 16, 7), false)); } catch (err) { return; }
+        try { geom = nonIndexed(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.min(200, Math.round(pts.length * 6 * SM)), r, ci(o.sides, 3, 24, Math.round(7 * SM)), false)); } catch (err) { return; }
         dispose = true;
       } else return;
       let col = YX.lin(node.c); if (o.glow) glows++;

@@ -13,6 +13,7 @@
   try { const old = JSON.parse(localStorage.getItem('yanchu.prefs.v1') || '{}'); for (const k of ['sound', 'chips', 'quality', 'gfx', 'letter']) if (old[k] !== undefined) S[k] = old[k]; } catch (e) {}
   try { Object.assign(S, JSON.parse(localStorage.getItem(PKEY) || '{}')); } catch (e) {}
   S.ui = S.ui === 'zh' ? 'zh' : 'en'; YX.lang = S.ui; YX.strict = S.physics !== false; if (!['', 'zh', 'en'].includes(S.lang)) S.lang = '';
+  if (!S.q2) { S.quality = 'max'; S.q2 = 1; } // building objects defaults to the most polished setting (a draft, then two finishing passes)
   const savePrefs = () => { try { localStorage.setItem(PKEY, JSON.stringify(S)); } catch (e) {} };
   if (!S.enDefault) { if (S.lang === '') S.lang = 'en'; S.enDefault = 1; savePrefs(); } // speech is heard as English unless the player chose otherwise: "Auto" followed the system language and kept hearing Chinese
   let started = false, locked = false, drag = null, sugg = '', dict = null, dl = null, aiState = 'check', voiceState = 'check', warmed = false;

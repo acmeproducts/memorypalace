@@ -185,12 +185,15 @@
         el('label', { text: 'API key' }), el('input', { id: 'mpk-' + p, type: 'password', value: cfg.providers[p].key, autocomplete: 'off', spellcheck: 'false' }),
         el('label', { text: 'Model' }), el('div', { class: 'row' }, el('input', { id: 'mpmo-' + p, value: cfg.providers[p].model, list: 'mpm-' + p }), el('button', { type: 'button', text: 'Load', onclick: async (ev) => { readCfg(); ev.target.disabled = true; try { const ms = await MP.listModels(p); dl.textContent = ''; ms.forEach((m) => dl.append(el('option', { value: m }))); ev.target.textContent = ms.length + ' ✓'; } catch (e) { ev.target.textContent = 'Load'; alert(e.message || e); } ev.target.disabled = false; } })), dl));
     });
+    { const bs = el('select', { id: 'mpbuildP' }); bs.append(el('option', Object.assign({ value: '', text: 'Same as above' }, !cfg.build.provider ? { selected: '' } : {}))); for (const pp of cfg.order) bs.append(el('option', Object.assign({ value: pp, text: PROV[pp].name }, cfg.build.provider === pp ? { selected: '' } : {})));
+      b.append(el('h3', { text: 'Building objects' }), el('div', { class: 'muted', text: 'Objects the AI invents come out better from a stronger model. Pick a provider (and a model, e.g. claude-sonnet-4-5) just for building; everything else keeps using the list above.' }), bs, el('label', { text: 'Model for building (optional)' }), el('input', { id: 'mpbuildM', value: cfg.build.model || '', placeholder: 'leave empty for that provider’s model above' })); }
     b.append(el('div', { class: 'muted', text: 'Keys and the token stay in this browser. They are never written to the repo.' }));
     b.append(el('h3', { text: 'Restore' }), el('div', { id: 'mpVers' })); paintVersions();
   }
   function readCfg() {
     const v = (id) => { const e = $('#' + id, dCfg); return e ? e.value.trim() : null; };
     if (v('mpWorld') !== null) cfg.world = v('mpWorld'); if (v('mpOwner') !== null) { cfg.gh.owner = v('mpOwner'); cfg.gh.repo = v('mpRepo'); cfg.gh.branch = v('mpBranch') || 'main'; cfg.gh.token = v('mpTok'); }
+    if (v('mpbuildP') !== null) { cfg.build.provider = v('mpbuildP'); cfg.build.model = v('mpbuildM') || ''; }
     if (v('mpbOwner') !== null) { cfg.boards.owner = v('mpbOwner'); cfg.boards.repo = v('mpbRepo'); cfg.boards.branch = v('mpbBranch') || 'main'; cfg.boards.token = v('mpbTok'); }
     for (const p of cfg.order) { const k = v('mpk-' + p); if (k !== null) { cfg.providers[p].key = k; cfg.providers[p].model = v('mpmo-' + p) || PROV[p].model; } }
   }

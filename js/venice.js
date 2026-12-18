@@ -9,14 +9,14 @@
     openrouter: { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', models: 'https://openrouter.ai/api/v1/models', model: 'anthropic/claude-sonnet-4.5' },
     anthropic: { name: 'Claude', url: 'https://api.anthropic.com/v1/messages', models: 'https://api.anthropic.com/v1/models', model: 'claude-sonnet-4-5' },
   };
-  const DEFAULT = { world: '', order: ['venice', 'openrouter', 'anthropic'], providers: { venice: { key: '', model: PROV.venice.model }, openrouter: { key: '', model: PROV.openrouter.model }, anthropic: { key: '', model: PROV.anthropic.model } }, gh: { owner: '', repo: '', branch: 'main', token: '' }, boards: { owner: 'acmeproducts', repo: 'stuff', branch: 'main', token: '' } };
+  const DEFAULT = { world: '', order: ['venice', 'openrouter', 'anthropic'], providers: { venice: { key: '', model: PROV.venice.model }, openrouter: { key: '', model: PROV.openrouter.model }, anthropic: { key: '', model: PROV.anthropic.model } }, gh: { owner: '', repo: '', branch: 'main', token: '' }, boards: { owner: 'acmeproducts', repo: 'stuff', branch: 'main', token: '' }, build: { provider: '', model: '' } };
   const clone = (o) => JSON.parse(JSON.stringify(o));
   function load() {
     let c = {}; try { c = JSON.parse(localStorage.getItem(CK) || '{}'); } catch (e) {}
     const d = clone(DEFAULT);
     d.world = String(c.world || ''); if (Array.isArray(c.order)) d.order = c.order.filter((p) => PROV[p]).concat(Object.keys(PROV).filter((p) => !(c.order || []).includes(p)));
     for (const p in PROV) Object.assign(d.providers[p], (c.providers || {})[p] || {});
-    Object.assign(d.gh, c.gh || {}); Object.assign(d.boards, c.boards || {});
+    Object.assign(d.gh, c.gh || {}); Object.assign(d.boards, c.boards || {}); Object.assign(d.build, c.build || {});
     return d;
   }
   const cfg = load();
@@ -42,15 +42,15 @@
     }
   }
   async function callOne(p, msgs, opts) {
-    const c = cfg.providers[p]; let text = '', truncated = false;
+    const c = cfg.providers[p], model = opts.modelOverride || c.model; let text = '', truncated = false;
     const emit = (delta) => { text += delta; if (opts.onText) try { opts.onText({ text: strip(text), delta }); } catch (e) { console.warn(e); } };
     if (p === 'anthropic') {
       const sys = msgs.filter((m) => m.role === 'system').map((m) => m.content).join('\n'), rest = msgs.filter((m) => m.role !== 'system');
-      const r = await fetch(PROV.anthropic.url, { method: 'POST', signal: opts.signal, headers: { 'content-type': 'application/json', 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: c.model, max_tokens: 16000, stream: true, ...(sys ? { system: sys } : {}), messages: rest }) });
+      const r = await fetch(PROV.anthropic.url, { method: 'POST', signal: opts.signal, headers: { 'content-type': 'application/json', 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: model, max_tokens: 16000, stream: true, ...(sys ? { system: sys } : {}), messages: rest }) });
       if (!r.ok) throw await errOf(p, r);
       await readSSE(r, (j) => { if (j.type === 'content_block_delta' && j.delta && j.delta.text) emit(j.delta.text); if (j.type === 'message_delta' && j.delta && j.delta.stop_reason === 'max_tokens') truncated = true; });
     } else {
-      const body = { model: c.model, stream: true, max_tokens: 16000, messages: msgs };
+      const body = { model: model, stream: true, max_tokens: 16000, messages: msgs };
       if (p === 'venice') body.venice_parameters = { include_venice_system_prompt: false };
       let r = await fetch(PROV[p].url, { method: 'POST', signal: opts.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + c.key }, body: JSON.stringify(body) });
       if (!r.ok && r.status === 400) { const e = await errOf(p, r), cap = /maximum allowed is (\d+)/.exec(e.message); if (!cap) throw e; body.max_tokens = +cap[1]; r = await fetch(PROV[p].url, { method: 'POST', signal: opts.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + c.key }, body: JSON.stringify(body) }); }
@@ -62,11 +62,12 @@
   async function sample(input, opts) {
     opts = opts || {}; const t0 = performance.now();
     const msgs = typeof input === 'string' ? [{ role: 'user', content: input }] : (input || []).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user', content: String(m.content) }));
-    const chain = MP.chain(); if (!chain.length) throw { code: 'unavailable', message: 'No AI key yet. Open the config drawer.' };
+    let chain = MP.chain(); const bp = cfg.build && cfg.build.provider; if (opts.task === 'invent' && bp && cfg.providers[bp] && cfg.providers[bp].key) chain = [bp].concat(chain.filter((x) => x !== bp)); // building objects can use a stronger model
+    if (!chain.length) throw { code: 'unavailable', message: 'No AI key yet. Open the config drawer.' };
     let last = null;
     for (const p of chain) {
       try {
-        const out = await callOne(p, msgs, opts); if (!out.text.trim()) throw { code: 'model_error', message: PROV[p].name + ' returned nothing' };
+        const out = await callOne(p, msgs, opts.task === 'invent' && p === bp && cfg.build.model ? Object.assign({}, opts, { modelOverride: cfg.build.model }) : opts); if (!out.text.trim()) throw { code: 'model_error', message: PROV[p].name + ' returned nothing' };
         MP.usage.push({ provider: p, model: cfg.providers[p].model, ms: Math.round(performance.now() - t0), chars: out.text.length });
         return { text: out.text, truncated: out.truncated, modelTierApplied: PROV[p].name + ' · ' + cfg.providers[p].model };
       } catch (e) {

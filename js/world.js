@@ -52,6 +52,14 @@
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+    try { // the sky as a reflection, for polished metal and glass (soft boxes give them highlights)
+      const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), sg = new THREE.SphereGeometry(50, 32, 16), pa = sg.attributes.position, col = new Float32Array(pa.count * 3), top = new THREE.Color('#8fb8e8'), hor = new THREE.Color('#e4ecf2'), bot = new THREE.Color('#6a6a62'), cc = new THREE.Color();
+      for (let i = 0; i < pa.count; i++) { const y = pa.getY(i) / 50; if (y > 0) cc.copy(hor).lerp(top, Math.pow(y, 0.6)); else cc.copy(hor).lerp(bot, Math.min(1, -y * 2.2)); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; }
+      sg.setAttribute('color', new THREE.BufferAttribute(col, 3)); es.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+      const soft = (x, y, z, ww, hh, v) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(ww, hh), new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
+      soft(22, 30, 12, 20, 12, 5); soft(-28, 14, -10, 14, 8, 3); soft(0, 46, 0, 18, 18, 4);
+      YX.envMap = pm.fromScene(es, 0.02).texture; pm.dispose();
+    } catch (err) { console.warn('environment map', err); }
     renderer.info.autoReset = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
     scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xbcd6ee, 0.0022);
     camera = new THREE.PerspectiveCamera(62, 1, 0.25, 1700); camera.rotation.order = 'YXZ'; camera.layers.enableAll();
@@ -275,7 +283,7 @@
     const old = o.mesh, oldBox = o.box ? o.box.clone() : null;
     const cm = YX.custom && YX.custom[o.type] ? YX.custom[o.type].meta : null;
     const dcl = (YX.defOf(o) || {}).cls, bevel = quality === 'low' ? 0 : dcl === 'building' ? 0.03 : dcl === 'ground' || dcl === 'nature' || dcl === 'sky' ? 0 : dcl === 'creature' ? 0.018 : 0.045; // how much is taken off the edges: more on the things you stand next to
-    const r = YX.realize(parts.root, { tint: o.tint, dark: o.lights === false, bevel, fat: cm ? clamp(Math.max(cm.size[0], cm.size[1], cm.size[2]) * 0.0006, 0.003, 0.02) : 0 });
+    const r = YX.realize(parts.root, { tint: o.tint, dark: o.lights === false, bevel, smooth: cm && quality !== 'low' ? 1.7 : 1, fat: cm ? clamp(Math.max(cm.size[0], cm.size[1], cm.size[2]) * 0.0006, 0.003, 0.02) : 0 });
     r.group.updateMatrixWorld(true);
     let box = new THREE.Box3(); const _tb = new THREE.Box3();
     r.group.traverse((c) => { if (c.isMesh && c.geometry) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); _tb.copy(c.geometry.boundingBox).applyMatrix4(c.matrixWorld); box.union(_tb); } });
